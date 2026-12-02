@@ -341,6 +341,7 @@ body {
 .bg-lavender { background: var(--lavender); }
 .bg-cyan { background: var(--cyan); }
 .bg-yellow { background: var(--yellow); }
+.bg-bluedark { background:#00c7f4 ; }
 .bg-mint { background: var(--mint); }
 .bg-red { background: var(--red-soft); }
 

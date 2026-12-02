@@ -64,7 +64,7 @@ mysqli_stmt_close($medStmt);
           <div class="habit-mini-label">Nutrisi Harian</div>
           <div class="habit-mini-val"><?= number_format($metrics['calories'], 0, ',', '.') ?> kkal</div>
         </a>
-        <a href="index.php?page=kebiasaan" class="habit-mini-card bg-yellow">
+        <a href="index.php?page=kebiasaan" class="habit-mini-card bg-bluedark">
           <div class="icon-badge"><span>💧</span></div>
           <div class="habit-mini-label">Asupan Air</div>
           <div class="habit-mini-val"><?= (int)$metrics['waterGlasses'] ?> / 8 gelas</div>
