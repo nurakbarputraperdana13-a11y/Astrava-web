@@ -49,8 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <div class="auth-backdrop">
     <div class="auth-card">
       <div class="auth-brand">
-        <span class="logo-circle"></span>
-        <span class="logo-circle overlap"></span>
+        <img src="../assets/images/health-care-logo.png" class="brand-mark" alt="" />
         <strong>ASTRAVA</strong>
       </div>
       <h1>Masuk ke Akun Anda</h1>
