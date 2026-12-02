@@ -711,7 +711,12 @@ body {
 }
 
 /* Dashboard Right */
-.metric-pills-row,
+.metric-pills-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .med-summary-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -738,6 +743,30 @@ body {
   border-radius: 3px;
   border: 0.8px solid var(--ink-border);
   flex-shrink: 0;
+}
+
+.health-chart-segment {
+  color: var(--health-component-color);
+}
+
+.metric-bar.health-chart-segment {
+  background-color: var(--health-component-color);
+}
+
+.health-color-activity {
+  --health-component-color: var(--pink);
+}
+
+.health-color-nutrition {
+  --health-component-color: var(--cyan);
+}
+
+.health-color-sleep {
+  --health-component-color: var(--lavender);
+}
+
+.health-color-bmi {
+  --health-component-color: var(--yellow);
 }
 
 .metric-pill small {
