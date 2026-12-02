@@ -4,20 +4,110 @@ $DB_USER = 'root';
 $DB_PASS = '';
 $DB_NAME = 'astrava_db';
 
+mysqli_report(MYSQLI_REPORT_OFF);
 $conn = mysqli_connect($DB_HOST, $DB_USER, $DB_PASS, $DB_NAME);
 
 if (!$conn) {
-    die('Koneksi database gagal: ' . mysqli_connect_error());
+    error_log('Database connection failed: ' . mysqli_connect_error());
+    http_response_code(500);
+    exit('Aplikasi sedang mengalami kendala. Silakan coba lagi nanti.');
 }
 
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 mysqli_set_charset($conn, 'utf8mb4');
 
 if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.use_strict_mode', '1');
+    session_set_cookie_params([
+        'httponly' => true,
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
 function e(string $value): string {
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+}
+
+function post_string(string $key, string $default = ''): string {
+    if (!array_key_exists($key, $_POST)) {
+        return $default;
+    }
+
+    return is_string($_POST[$key]) ? $_POST[$key] : '';
+}
+
+function post_int(string $key, int $default = 0): int {
+    $value = filter_var(post_string($key), FILTER_VALIDATE_INT);
+    return $value === false ? $default : $value;
+}
+
+function query_int(string $key, int $default = 0): int {
+    $rawValue = $_GET[$key] ?? null;
+    if (!is_string($rawValue) && !is_int($rawValue)) {
+        return $default;
+    }
+
+    $value = filter_var($rawValue, FILTER_VALIDATE_INT);
+    return $value === false ? $default : $value;
+}
+
+function is_valid_date(string $value): bool {
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    $errors = DateTimeImmutable::getLastErrors();
+    if ($date === false) {
+        return false;
+    }
+    if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
+        return false;
+    }
+
+    return $date->format('Y-m-d') === $value;
+}
+
+function query_date(string $key, string $default): array {
+    $value = $_GET[$key] ?? null;
+    if ($value === null) {
+        return [$default, true];
+    }
+    if (!is_string($value) || !is_valid_date($value)) {
+        return [$default, false];
+    }
+
+    return [$value, true];
+}
+
+function csrf_token(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+
+    return $_SESSION['csrf_token'];
+}
+
+function csrf_field(): string {
+    return '<input type="hidden" name="csrf_token" value="' . e(csrf_token()) . '">';
+}
+
+function require_csrf_token(): void {
+    $submittedToken = $_POST['csrf_token'] ?? '';
+    $sessionToken = $_SESSION['csrf_token'] ?? '';
+
+    if (!is_string($submittedToken) || !is_string($sessionToken)
+        || $sessionToken === '' || !hash_equals($sessionToken, $submittedToken)) {
+        http_response_code(403);
+        exit('Permintaan tidak valid. Muat ulang halaman dan coba kembali.');
+    }
+}
+
+function app_base_path(): string {
+    $scriptDirectory = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
+    if (basename($scriptDirectory) === 'actions') {
+        $scriptDirectory = dirname($scriptDirectory);
+    }
+
+    return rtrim($scriptDirectory, '/.');
 }
 
 function set_flash(string $msg): void {

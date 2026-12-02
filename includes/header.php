@@ -6,6 +6,14 @@ $pageTitles = [
     'obat'      => ['title' => 'Pengelolaan Obat', 'subtitle' => 'Kelola jadwal minum obat dan pantau kepatuhan dosis harian', 'cta' => '+ Tambah Jadwal Obat', 'modal' => 'modalMed'],
 ];
 $meta = $pageTitles[$page] ?? $pageTitles['dashboard'];
+$searchQuery = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
+$searchDate = null;
+if (in_array($page, ['kebiasaan', 'obat'], true) && isset($_GET['date'])) {
+    [$dateValue, $dateIsValid] = query_date('date', '');
+    if ($dateIsValid && $dateValue !== '') {
+        $searchDate = $dateValue;
+    }
+}
 
 $nameParts = preg_split('/\s+/', trim($currentUser['full_name']));
 $initials = '';
@@ -14,8 +22,17 @@ foreach (array_slice($nameParts, 0, 2) as $part) {
 }
 if ($initials === '') $initials = 'NR';
 
-// Pending meds dot check
-$pendingDotRes = mysqli_query($conn, "SELECT COUNT(*) AS cnt FROM medications WHERE user_id = {$uid} AND taken = 0");
+$pendingDotRes = mysqli_query(
+    $conn,
+    "SELECT COUNT(*) AS cnt
+     FROM medications m
+     WHERE m.user_id = {$uid}
+       AND NOT EXISTS (
+         SELECT 1 FROM medication_logs ml
+         WHERE ml.medication_id = m.id AND ml.user_id = m.user_id
+           AND ml.dose_date = CURDATE() AND ml.taken = 1
+       )"
+);
 $pendingDotRow = mysqli_fetch_assoc($pendingDotRes);
 $hasPendingMeds = ((int)$pendingDotRow['cnt']) > 0;
 ?>
@@ -64,14 +81,22 @@ $hasPendingMeds = ((int)$pendingDotRow['cnt']) > 0;
             <h1><?= e($meta['title']) ?></h1>
             <p><?= e($meta['subtitle']) ?></p>
           </div>
-          <div class="header-actions">
+          <div class="header-actions <?= in_array($page, ['kebiasaan', 'obat'], true) ? 'header-actions-with-search' : '' ?>">
             <?php if (!empty($meta['cta'])): ?>
+              <?php if (in_array($page, ['kebiasaan', 'obat'], true)): ?>
+                <form method="GET" action="index.php" class="search-box search-box-with-cta">
+                  <input type="hidden" name="page" value="<?= e($page) ?>" />
+                  <?php if ($searchDate !== null): ?><input type="hidden" name="date" value="<?= e($searchDate) ?>" /><?php endif; ?>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="9" r="6" /><line x1="13.5" y1="13.5" x2="17.5" y2="17.5" stroke-linecap="round" /></svg>
+                  <input type="text" name="q" value="<?= e($searchQuery) ?>" placeholder="<?= $page === 'obat' ? 'Cari obat...' : 'Cari catatan...' ?>" />
+                </form>
+              <?php endif; ?>
               <button type="button" class="btn-primary-pill" data-open-modal="<?= e($meta['modal']) ?>"><?= e($meta['cta']) ?></button>
             <?php else: ?>
               <form method="GET" action="index.php" class="search-box">
                 <input type="hidden" name="page" value="<?= e($page) ?>" />
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="9" r="6" /><line x1="13.5" y1="13.5" x2="17.5" y2="17.5" stroke-linecap="round" /></svg>
-                <input type="text" name="q" value="<?= e($_GET['q'] ?? '') ?>" placeholder="Cari catatan, obat, aktivitas..." />
+                <input type="text" name="q" value="<?= e($searchQuery) ?>" placeholder="Cari catatan, obat, aktivitas..." />
               </form>
             <?php endif; ?>
             <button type="button" class="avatar-btn" data-open-modal="modalProfile" title="Edit Profil Kesehatan"><?= e($initials) ?></button>

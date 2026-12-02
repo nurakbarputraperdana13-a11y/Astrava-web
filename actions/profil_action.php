@@ -6,12 +6,21 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$action = $_POST['action'] ?? '';
+require_csrf_token();
+$action = post_string('action');
 
 if ($action === 'update_bmi') {
-    $height = max(100.0, min(240.0, (float)($_POST['height_cm'] ?? 165)));
-    $weight = max(25.0, min(250.0, (float)($_POST['weight_kg'] ?? 60)));
-    $waist  = max(40.0, min(180.0, (float)($_POST['waist_cm'] ?? 72)));
+    $height = filter_var(post_string('height_cm'), FILTER_VALIDATE_FLOAT);
+    $weight = filter_var(post_string('weight_kg'), FILTER_VALIDATE_FLOAT);
+    $waist = filter_var(post_string('waist_cm'), FILTER_VALIDATE_FLOAT);
+    if ($height === false || $weight === false || $waist === false
+        || !is_finite((float)$height) || !is_finite((float)$weight) || !is_finite((float)$waist)
+        || $height < 100 || $height > 240 || $weight < 25 || $weight > 250
+        || $waist < 40 || $waist > 180) {
+        set_flash('Periksa kembali tinggi, berat, dan lingkar pinggang.');
+        header('Location: ../index.php?page=kesadaran');
+        exit;
+    }
 
     $stmt = mysqli_prepare($conn, 'UPDATE users SET height_cm = ?, weight_kg = ?, waist_cm = ? WHERE id = ?');
     mysqli_stmt_bind_param($stmt, 'dddi', $height, $weight, $waist, $uid);
@@ -25,12 +34,19 @@ if ($action === 'update_bmi') {
 }
 
 if ($action === 'update_profile') {
-    $fullName = trim($_POST['full_name'] ?? $currentUser['full_name']);
+    $fullName = trim(post_string('full_name', $currentUser['full_name']));
     $firstName = explode(' ', $fullName)[0] ?: $currentUser['name'];
-    $age = max(10, min(120, (int)($_POST['age'] ?? 25)));
-    $blood = trim($_POST['blood_type'] ?? 'O+');
-    $bp = trim($_POST['blood_pressure'] ?? '120/80 mmHg');
-    $allergy = trim($_POST['allergy'] ?? 'Tidak ada alergi tercatat');
+    $age = filter_var(post_string('age'), FILTER_VALIDATE_INT);
+    $blood = post_string('blood_type', 'O+');
+    $bp = trim(post_string('blood_pressure', '120/80 mmHg'));
+    $allergy = trim(post_string('allergy', 'Tidak ada alergi tercatat'));
+    if ($fullName === '' || strlen($fullName) > 120 || $age === false || $age < 10 || $age > 120
+        || !in_array($blood, ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'], true)
+        || strlen($bp) > 30 || strlen($allergy) > 255) {
+        set_flash('Periksa kembali nama, usia, golongan darah, tekanan darah, dan alergi.');
+        header('Location: ../index.php?page=kesadaran');
+        exit;
+    }
 
     $stmt = mysqli_prepare($conn, 'UPDATE users SET name = ?, full_name = ?, age = ?, blood_type = ?, blood_pressure = ?, allergy = ? WHERE id = ?');
     mysqli_stmt_bind_param($stmt, 'ssisssi', $firstName, $fullName, $age, $blood, $bp, $allergy, $uid);

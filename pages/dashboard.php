@@ -1,18 +1,28 @@
 <?php
 $metrics = get_user_metrics($conn, $currentUser);
 $bmiInfo = get_bmi_info((float)$currentUser['height_cm'], (float)$currentUser['weight_kg']);
-$q = trim($_GET['q'] ?? '');
+$q = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 
-if ($q !== '') {
-    $like = '%' . $q . '%';
-    $stmt = mysqli_prepare($conn, 'SELECT * FROM medications WHERE user_id = ? AND (name LIKE ? OR dosage LIKE ?) ORDER BY med_time ASC LIMIT 2');
-    mysqli_stmt_bind_param($stmt, 'iss', $uid, $like, $like);
-    mysqli_stmt_execute($stmt);
-    $medRes = mysqli_stmt_get_result($stmt);
-} else {
-    $medRes = mysqli_query($conn, "SELECT * FROM medications WHERE user_id = {$uid} ORDER BY taken ASC, med_time ASC LIMIT 2");
-}
+$like = '%' . $q . '%';
+$medStmt = mysqli_prepare(
+    $conn,
+    'SELECT m.*,
+            EXISTS (
+                SELECT 1 FROM medication_logs ml
+                WHERE ml.medication_id = m.id
+                  AND ml.user_id = m.user_id
+                  AND ml.dose_date = CURDATE()
+                  AND ml.taken = 1
+            ) AS is_taken
+     FROM medications m
+     WHERE m.user_id = ? AND (? = \'\' OR m.name LIKE ? OR m.dosage LIKE ?)
+     ORDER BY is_taken ASC, m.med_time ASC LIMIT 2'
+);
+mysqli_stmt_bind_param($medStmt, 'isss', $uid, $q, $like, $like);
+mysqli_stmt_execute($medStmt);
+$medRes = mysqli_stmt_get_result($medStmt);
 $dashMeds = mysqli_fetch_all($medRes, MYSQLI_ASSOC);
+mysqli_stmt_close($medStmt);
 ?>
 <section class="view-section active">
   <div class="two-col-grid">
@@ -42,7 +52,7 @@ $dashMeds = mysqli_fetch_all($medRes, MYSQLI_ASSOC);
         <a href="index.php?page=kebiasaan" class="habit-mini-card bg-yellow">
           <div class="icon-badge"><span>💧</span></div>
           <div class="habit-mini-label">Asupan Air</div>
-          <div class="habit-mini-val"><?= (int)$currentUser['water_glasses'] ?> / 8 gelas</div>
+          <div class="habit-mini-val"><?= (int)$metrics['waterGlasses'] ?> / 8 gelas</div>
         </a>
       </div>
 
@@ -83,7 +93,7 @@ $dashMeds = mysqli_fetch_all($medRes, MYSQLI_ASSOC);
                 </div>
               </div>
               <div class="med-card-actions">
-                <?php if ((int)$m['taken'] === 1): ?>
+                <?php if ((int)$m['is_taken'] === 1): ?>
                   <span class="med-status-btn taken" style="display:inline-flex;align-items:center;justify-content:center;">✓ Sudah Diminum</span>
                 <?php else: ?>
                   <button type="button" class="med-status-btn pending" data-confirm-med="<?= (int)$m['id'] ?>" data-med-name="<?= e($m['name']) ?>" data-med-dosage="<?= e($m['dosage']) ?>">○ Belum Diminum</button>

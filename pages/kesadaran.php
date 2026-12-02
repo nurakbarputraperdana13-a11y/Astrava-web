@@ -1,7 +1,5 @@
 <?php
 $bmiInfo = get_bmi_info((float)$currentUser['height_cm'], (float)$currentUser['weight_kg']);
-$clamped = max(15.0, min(35.0, $bmiInfo['bmi']));
-$pointerPct = 6 + (($clamped - 15.0) / 20.0) * 88;
 ?>
 <section class="view-section active">
   <div class="two-col-grid">
@@ -12,6 +10,7 @@ $pointerPct = 6 + (($clamped - 15.0) / 20.0) * 88;
         <p class="bmi-calc-desc">Dihitung otomatis dari tinggi <?= (float)$currentUser['height_cm'] ?> cm dan berat badan <?= (float)$currentUser['weight_kg'] ?> kg.</p>
 
         <form method="POST" action="actions/profil_action.php" class="bmi-inputs-grid">
+          <?= csrf_field() ?>
           <input type="hidden" name="action" value="update_bmi" />
           <label class="input-group">
             <span>Tinggi (cm)</span>
@@ -30,11 +29,10 @@ $pointerPct = 6 + (($clamped - 15.0) / 20.0) * 88;
 
         <div class="bmi-scale-wrapper">
           <div class="bmi-scale-bar">
-            <span class="scale-seg seg-cyan">&lt; 18.5 Kurus</span>
-            <span class="scale-seg seg-mint">18.5–24.9 Ideal</span>
-            <span class="scale-seg seg-yellow">25–29.9 Berlebih</span>
-            <span class="scale-seg seg-red">≥ 30 Obesitas</span>
-            <span class="bmi-pointer" style="left: <?= round($pointerPct, 1) ?>%;" title="Posisi BMI Anda"></span>
+            <span class="scale-seg seg-cyan <?= $bmiInfo['cat'] === 'under' ? 'active' : '' ?>">&lt; 18.5 Kurus</span>
+            <span class="scale-seg seg-mint <?= $bmiInfo['cat'] === 'ideal' ? 'active' : '' ?>">18.5–24.9 Ideal</span>
+            <span class="scale-seg seg-yellow <?= $bmiInfo['cat'] === 'over' ? 'active' : '' ?>">25–29.9 Berlebih</span>
+            <span class="scale-seg seg-red <?= $bmiInfo['cat'] === 'obese' ? 'active' : '' ?>">≥ 30 Obesitas</span>
           </div>
         </div>
       </div>

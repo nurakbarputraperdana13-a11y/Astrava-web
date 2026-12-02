@@ -10,8 +10,13 @@
         <button type="button" class="modal-close" data-close="modalHabit">&times;</button>
       </div>
       <form method="POST" action="actions/kebiasaan_action.php" class="modal-form">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" id="habitAction" value="create" />
         <input type="hidden" name="id" id="habitEditId" value="" />
+        <?php if (isset($selectedDate)): ?>
+          <input type="hidden" name="log_date" value="<?= e($selectedDate) ?>" />
+          <input type="hidden" name="return_date" value="<?= e($selectedDate) ?>" />
+        <?php endif; ?>
         <label>
           <span>Kategori</span>
           <select name="category" id="habitCategory" required>
@@ -47,8 +52,10 @@
         <button type="button" class="modal-close" data-close="modalMed">&times;</button>
       </div>
       <form method="POST" action="actions/obat_action.php" class="modal-form">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" id="medAction" value="create" />
         <input type="hidden" name="id" id="medEditId" value="" />
+        <?php if (isset($selectedDate)): ?><input type="hidden" name="return_date" value="<?= e($selectedDate) ?>" /><?php endif; ?>
         <label>
           <span>Nama Obat / Suplemen</span>
           <input type="text" name="name" id="medName" placeholder="Contoh: Zinc 20 mg" required />
@@ -77,8 +84,10 @@
       </div>
       <p class="confirm-text" id="confirmMedText"></p>
       <form method="POST" action="actions/obat_action.php" class="modal-actions-row">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="mark_taken" />
         <input type="hidden" name="id" id="confirmMedId" value="" />
+        <?php if (isset($selectedDate)): ?><input type="hidden" name="return_date" value="<?= e($selectedDate) ?>" /><?php endif; ?>
         <button type="button" class="btn-outline-md" data-close="modalConfirmMed">Batal</button>
         <button type="submit" class="btn-dark">Ya, Sudah Diminum</button>
       </form>
@@ -93,6 +102,7 @@
         <button type="button" class="modal-close" data-close="modalProfile">&times;</button>
       </div>
       <form method="POST" action="actions/profil_action.php" class="modal-form">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="update_profile" />
         <div class="modal-row-2">
           <label>

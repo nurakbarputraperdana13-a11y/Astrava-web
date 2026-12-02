@@ -8,13 +8,17 @@ if (isset($_SESSION['user_id'])) {
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $fullName = trim($_POST['full_name'] ?? '');
-    $email = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
-    $age = max(10, (int)($_POST['age'] ?? 25));
-    $blood = trim($_POST['blood_type'] ?? 'O+');
+    require_csrf_token();
+    $fullName = trim(post_string('full_name'));
+    $email = trim(post_string('email'));
+    $password = post_string('password');
+    $age = filter_var(post_string('age', '25'), FILTER_VALIDATE_INT);
+    $blood = post_string('blood_type', 'O+');
 
-    if ($fullName === '' || $email === '' || strlen($password) < 6) {
+    if ($fullName === '' || strlen($fullName) > 120 || $email === '' || strlen($email) > 120
+        || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 6
+        || $age === false || $age < 10 || $age > 120
+        || !in_array($blood, ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'], true)) {
         $error = 'Nama lengkap, email, dan password minimal 6 karakter wajib diisi.';
     } else {
         $check = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
@@ -38,6 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newId = mysqli_insert_id($conn);
             mysqli_stmt_close($stmt);
 
+            session_regenerate_id(true);
             $_SESSION['user_id'] = (int)$newId;
             set_flash('Akun berhasil dibuat! Selamat datang di ASTRAVA.');
             header('Location: ../index.php');
@@ -73,24 +78,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
 
       <form method="POST" class="modal-form">
+        <?= csrf_field() ?>
         <label>
           <span>Nama Lengkap</span>
-          <input type="text" name="full_name" placeholder="Nadia Rahma" value="<?= e($_POST['full_name'] ?? '') ?>" required />
+          <input type="text" name="full_name" placeholder="Nadia Rahma" value="<?= e(post_string('full_name')) ?>" required />
         </label>
         <label>
           <span>Email</span>
-          <input type="email" name="email" placeholder="nama@email.com" value="<?= e($_POST['email'] ?? '') ?>" required />
+          <input type="email" name="email" placeholder="nama@email.com" value="<?= e(post_string('email')) ?>" required />
         </label>
         <div class="modal-row-2">
           <label>
             <span>Usia</span>
-            <input type="number" name="age" min="10" max="120" value="<?= e($_POST['age'] ?? '25') ?>" required />
+            <input type="number" name="age" min="10" max="120" value="<?= e(post_string('age', '25')) ?>" required />
           </label>
           <label>
             <span>Golongan Darah</span>
             <select name="blood_type">
               <?php foreach (['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] as $b): ?>
-                <option value="<?= $b ?>" <?= (($_POST['blood_type'] ?? 'O+') === $b) ? 'selected' : '' ?>><?= $b ?></option>
+                <option value="<?= $b ?>" <?= (post_string('blood_type', 'O+') === $b) ? 'selected' : '' ?>><?= $b ?></option>
               <?php endforeach; ?>
             </select>
           </label>
