@@ -62,19 +62,25 @@ body {
   cursor: pointer;
   display: flex;
   align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
   margin-bottom: 110px;
 }
 
-.logo-circle {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--ink);
+.brand-mark {
   display: block;
+  object-fit: contain;
 }
 
-.logo-circle.overlap {
-  margin-left: -8px;
+.brand-logo .brand-mark {
+  width: 72px;
+  height: 72px;
+}
+
+.auth-brand .brand-mark {
+  width: 64px;
+  height: 64px;
 }
 
 .nav-rail {
@@ -1352,7 +1358,8 @@ body {
     justify-content: space-between;
     padding: 14px 20px;
   }
-  .brand-logo { margin-bottom: 0; }
+  .brand-logo { width: 52px; height: 52px; margin-bottom: 0; }
+  .brand-logo .brand-mark { width: 52px; height: 52px; }
   .nav-rail { flex-direction: row; gap: 10px; }
   .main-area { padding: 16px; }
   .top-header { flex-direction: column; align-items: flex-start; }

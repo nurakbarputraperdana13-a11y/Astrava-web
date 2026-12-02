@@ -52,8 +52,7 @@ $hasPendingMeds = ((int)$pendingDotRow['cnt']) > 0;
     <div class="app-shell">
       <aside class="sidebar" aria-label="Navigasi Utama">
         <a href="index.php?page=dashboard" class="brand-logo" title="ASTRAVA Beranda">
-          <span class="logo-circle"></span>
-          <span class="logo-circle overlap"></span>
+          <img src="assets/images/health-care-logo.png" class="brand-mark" alt="ASTRAVA" />
         </a>
 
         <nav class="nav-rail">
