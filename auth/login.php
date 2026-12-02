@@ -1,0 +1,80 @@
+<?php
+require_once __DIR__ . '/../config/koneksi.php';
+
+if (isset($_SESSION['user_id'])) {
+    header('Location: ../index.php');
+    exit;
+}
+
+$error = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $email = trim($_POST['email'] ?? '');
+    $password = $_POST['password'] ?? '';
+
+    if ($email === '' || $password === '') {
+        $error = 'Email dan password wajib diisi.';
+    } else {
+        $stmt = mysqli_prepare($conn, 'SELECT id, name, password_hash FROM users WHERE email = ? LIMIT 1');
+        mysqli_stmt_bind_param($stmt, 's', $email);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        $user = mysqli_fetch_assoc($res);
+        mysqli_stmt_close($stmt);
+
+        if ($user && password_verify($password, $user['password_hash'])) {
+            $_SESSION['user_id'] = (int)$user['id'];
+            set_flash('Selamat datang kembali, ' . $user['name'] . '!');
+            header('Location: ../index.php');
+            exit;
+        } else {
+            $error = 'Email atau password salah.';
+        }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masuk — ASTRAVA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+  <div class="auth-backdrop">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="logo-circle"></span>
+        <span class="logo-circle overlap"></span>
+        <strong>ASTRAVA</strong>
+      </div>
+      <h1>Masuk ke Akun Anda</h1>
+      <p class="auth-sub">Kelola profil kesehatan, kebiasaan sehat, BMI, dan jadwal obat dalam satu tempat.</p>
+
+      <?php if ($error): ?>
+        <div class="alert-box error"><?= e($error) ?></div>
+      <?php endif; ?>
+
+      <form method="POST" class="modal-form">
+        <label>
+          <span>Email</span>
+          <input type="email" name="email" placeholder="nadia@astrava.id" value="<?= e($_POST['email'] ?? 'nadia@astrava.id') ?>" required />
+        </label>
+        <label>
+          <span>Password</span>
+          <input type="password" name="password" placeholder="Masukkan password" value="password" required />
+        </label>
+        <button type="submit" class="btn-dark full">Masuk</button>
+      </form>
+
+      <div class="auth-demo-hint">
+        Akun demo: <strong>nadia@astrava.id</strong> • Password: <strong>password</strong>
+      </div>
+      <p class="auth-footer">Belum punya akun? <a href="register.php">Daftar sekarang</a></p>
+    </div>
+  </div>
+</body>
+</html>

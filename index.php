@@ -1,10 +1,12 @@
 <?php
-require_once __DIR__ . "/dbconn/conn.php";
-session_start();
+require_once __DIR__ . '/includes/auth_check.php';
 
-if (empty($_SESSION["id"])) {
-    header('Location: view/auth/login.php');
-    exit;
+$allowedPages = ['dashboard', 'kesadaran', 'kebiasaan', 'obat'];
+$page = $_GET['page'] ?? 'dashboard';
+if (!in_array($page, $allowedPages, true)) {
+    $page = 'dashboard';
 }
-?>
-<a href="/logic/auth/logout.php">log</a>
+
+require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/pages/' . $page . '.php';
+require_once __DIR__ . '/includes/footer.php';
