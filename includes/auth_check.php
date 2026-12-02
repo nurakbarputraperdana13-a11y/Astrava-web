@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../config/koneksi.php';
 
 if (!isset($_SESSION['user_id'])) {
-    header('Location: auth/login.php');
+    header('Location: ' . app_base_path() . '/auth/login.php');
     exit;
 }
 
@@ -17,18 +17,26 @@ mysqli_stmt_close($stmt);
 if (!$currentUser) {
     session_unset();
     session_destroy();
-    header('Location: auth/login.php');
+    header('Location: ' . app_base_path() . '/auth/login.php');
     exit;
 }
 
-function get_user_metrics(mysqli $conn, array $user): array {
+function get_user_metrics(mysqli $conn, array $user, ?string $date = null): array {
     $uid = (int)$user['id'];
+    if ($date === null) {
+        $todayResult = mysqli_query($conn, 'SELECT CURDATE() AS today');
+        $date = mysqli_fetch_assoc($todayResult)['today'];
+    }
+
     $activityMins = 0;
     $activityCount = 0;
     $sleepHours = 0.0;
     $calories = 0;
 
-    $res = mysqli_query($conn, "SELECT category, value_num FROM habits WHERE user_id = {$uid} AND log_date = CURDATE()");
+    $habitStmt = mysqli_prepare($conn, 'SELECT category, value_num FROM habits WHERE user_id = ? AND log_date = ?');
+    mysqli_stmt_bind_param($habitStmt, 'is', $uid, $date);
+    mysqli_stmt_execute($habitStmt);
+    $res = mysqli_stmt_get_result($habitStmt);
     while ($row = mysqli_fetch_assoc($res)) {
         if ($row['category'] === 'Aktivitas Fisik') {
             $activityMins += (float)$row['value_num'];
@@ -39,16 +47,40 @@ function get_user_metrics(mysqli $conn, array $user): array {
             $calories += (float)$row['value_num'];
         }
     }
+    mysqli_stmt_close($habitStmt);
 
-    $medRes = mysqli_query($conn, "SELECT COUNT(*) AS total, COALESCE(SUM(taken), 0) AS taken_cnt FROM medications WHERE user_id = {$uid}");
+    $medStmt = mysqli_prepare(
+        $conn,
+        'SELECT COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN EXISTS (
+                    SELECT 1 FROM medication_logs ml
+                    WHERE ml.medication_id = m.id
+                      AND ml.user_id = m.user_id
+                      AND ml.dose_date = ?
+                      AND ml.taken = 1
+                ) THEN 1 ELSE 0 END), 0) AS taken_cnt
+         FROM medications m
+         WHERE m.user_id = ?'
+    );
+    mysqli_stmt_bind_param($medStmt, 'si', $date, $uid);
+    mysqli_stmt_execute($medStmt);
+    $medRes = mysqli_stmt_get_result($medStmt);
     $medRow = mysqli_fetch_assoc($medRes);
+    mysqli_stmt_close($medStmt);
     $totalMeds = (int)$medRow['total'];
     $takenMeds = (int)$medRow['taken_cnt'];
     $medPct = $totalMeds > 0 ? (int)round(($takenMeds / $totalMeds) * 100) : 100;
 
+    $waterStmt = mysqli_prepare($conn, 'SELECT glasses FROM water_logs WHERE user_id = ? AND log_date = ? LIMIT 1');
+    mysqli_stmt_bind_param($waterStmt, 'is', $uid, $date);
+    mysqli_stmt_execute($waterStmt);
+    $waterRow = mysqli_fetch_assoc(mysqli_stmt_get_result($waterStmt));
+    mysqli_stmt_close($waterStmt);
+    $waterGlasses = $waterRow ? (int)$waterRow['glasses'] : 0;
+
     $actScore = min(1.0, $activityMins / 45.0);
     $sleepScore = min(1.0, $sleepHours / 8.0);
-    $waterScore = min(1.0, ((int)$user['water_glasses']) / 8.0);
+    $waterScore = min(1.0, $waterGlasses / 8.0);
     $medScore = $totalMeds > 0 ? ($takenMeds / $totalMeds) : 1.0;
     $wellnessPct = (int)round((($actScore + $sleepScore + $waterScore + $medScore) / 4.0) * 100);
 
@@ -57,6 +89,7 @@ function get_user_metrics(mysqli $conn, array $user): array {
         'activityCount' => $activityCount,
         'sleepHours' => $sleepHours,
         'calories' => $calories,
+        'waterGlasses' => $waterGlasses,
         'totalMeds' => $totalMeds,
         'takenMeds' => $takenMeds,
         'medPct' => $medPct,
@@ -76,7 +109,8 @@ function render_pagination(int $total, int $currentPage, int $perPage, string $p
     $html .= '<div class="pagination-controls">';
 
     $prevDisabled = $currentPage <= 1 ? 'disabled' : '';
-    $prevHref = $currentPage > 1 ? $pageUrl . '&' . $paramName . '=' . ($currentPage - 1) : '#';
+    $previousPage = $currentPage - 1;
+    $prevHref = $currentPage > 1 ? $pageUrl . '&' . $paramName . '=' . $previousPage : '#';
     $html .= '<a class="page-btn ' . $prevDisabled . '" href="' . e($prevHref) . '">&lsaquo;</a>';
 
     for ($p = 1; $p <= $totalPages; $p++) {
@@ -85,7 +119,8 @@ function render_pagination(int $total, int $currentPage, int $perPage, string $p
     }
 
     $nextDisabled = $currentPage >= $totalPages ? 'disabled' : '';
-    $nextHref = $currentPage < $totalPages ? $pageUrl . '&' . $paramName . '=' . ($currentPage + 1) : '#';
+    $nextPage = $currentPage + 1;
+    $nextHref = $currentPage < $totalPages ? $pageUrl . '&' . $paramName . '=' . $nextPage : '#';
     $html .= '<a class="page-btn ' . $nextDisabled . '" href="' . e($nextHref) . '">&rsaquo;</a>';
     $html .= '</div></div>';
     return $html;

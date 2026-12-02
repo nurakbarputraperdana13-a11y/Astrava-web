@@ -18,6 +18,14 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS water_logs (
+  user_id INT NOT NULL,
+  log_date DATE NOT NULL,
+  glasses INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, log_date),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS habits (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
@@ -53,7 +61,19 @@ CREATE TABLE IF NOT EXISTS medication_history (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Akun Demo: email = nadia@astrava.id | password = password123
+CREATE TABLE IF NOT EXISTS medication_logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  medication_id INT NOT NULL,
+  dose_date DATE NOT NULL,
+  taken TINYINT(1) NOT NULL DEFAULT 1,
+  taken_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_medication_daily (medication_id, dose_date),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (medication_id) REFERENCES medications(id) ON DELETE CASCADE
+);
+
+-- Akun Demo: email = nadia@astrava.id | password = password
 INSERT INTO users (id, name, full_name, email, password_hash, age, blood_type, blood_pressure, allergy, height_cm, weight_kg, waist_cm, water_glasses)
 VALUES (
   1,
@@ -71,6 +91,10 @@ VALUES (
   6
 ) ON DUPLICATE KEY UPDATE email = email;
 
+INSERT IGNORE INTO water_logs (user_id, log_date, glasses)
+SELECT id, CURDATE(), LEAST(15, GREATEST(0, water_glasses))
+FROM users;
+
 INSERT INTO habits (user_id, category, title, log_time, value_num, unit, log_date) VALUES
 (1, 'Aktivitas Fisik', 'Yoga Pagi & Peregangan', '06:30', 25, 'mnt', CURDATE()),
 (1, 'Nutrisi', 'Sarapan: Oatmeal, Pisang & Telur', '08:00', 420, 'kkal', CURDATE()),
@@ -79,11 +103,16 @@ INSERT INTO habits (user_id, category, title, log_time, value_num, unit, log_dat
 (1, 'Tidur', 'Tidur Malam Berkualitas', '22:30', 7.5, 'jam', CURDATE());
 
 INSERT INTO medications (id, user_id, name, med_time, dosage, taken) VALUES
-(1, 1, 'Vitamin D3 1000 IU', '08:00', '1 kapsul • Sesudah sarapan', 1),
-(2, 1, 'Vitamin C 500 mg', '12:30', '1 tablet • Sesudah makan siang', 1),
+(1, 1, 'Vitamin D3 1000 IU', '08:00', '1 kapsul • Sesudah sarapan', 0),
+(2, 1, 'Vitamin C 500 mg', '12:30', '1 tablet • Sesudah makan siang', 0),
 (3, 1, 'Omega-3 Fish Oil', '20:00', '1 softgel • Sesudah makan malam', 0),
 (4, 1, 'Magnesium Glycinate', '21:30', '1 kapsul • Sebelum tidur', 0);
 
 INSERT INTO medication_history (user_id, medication_id, name, dosage, med_time) VALUES
 (1, 1, 'Vitamin D3 1000 IU', '1 kapsul • Sesudah sarapan', '08:00'),
 (1, 2, 'Vitamin C 500 mg', '1 tablet • Sesudah makan siang', '12:30');
+
+INSERT IGNORE INTO medication_logs (user_id, medication_id, dose_date, taken, taken_at)
+SELECT user_id, medication_id, DATE(taken_at), 1, taken_at
+FROM medication_history
+WHERE medication_id IS NOT NULL AND taken_at IS NOT NULL;

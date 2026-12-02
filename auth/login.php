@@ -8,11 +8,12 @@ if (isset($_SESSION['user_id'])) {
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
+    require_csrf_token();
+    $email = trim(post_string('email'));
+    $password = post_string('password');
 
-    if ($email === '' || $password === '') {
-        $error = 'Email dan password wajib diisi.';
+    if ($email === '' || strlen($email) > 120 || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+        $error = 'Email valid dan password wajib diisi.';
     } else {
         $stmt = mysqli_prepare($conn, 'SELECT id, name, password_hash FROM users WHERE email = ? LIMIT 1');
         mysqli_stmt_bind_param($stmt, 's', $email);
@@ -22,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         mysqli_stmt_close($stmt);
 
         if ($user && password_verify($password, $user['password_hash'])) {
+            session_regenerate_id(true);
             $_SESSION['user_id'] = (int)$user['id'];
             set_flash('Selamat datang kembali, ' . $user['name'] . '!');
             header('Location: ../index.php');
@@ -59,13 +61,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
 
       <form method="POST" class="modal-form">
+        <?= csrf_field() ?>
         <label>
           <span>Email</span>
-          <input type="email" name="email" placeholder="nadia@astrava.id" value="<?= e($_POST['email'] ?? 'nadia@astrava.id') ?>" required />
+          <input type="email" name="email" placeholder="nadia@astrava.id" value="<?= e(post_string('email', 'nadia@astrava.id')) ?>" required />
         </label>
         <label>
           <span>Password</span>
-          <input type="password" name="password" placeholder="Masukkan password" value="password" required />
+          <input type="password" name="password" placeholder="Masukkan password" required />
         </label>
         <button type="submit" class="btn-dark full">Masuk</button>
       </form>
