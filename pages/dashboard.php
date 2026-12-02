@@ -1,6 +1,21 @@
 <?php
 $metrics = get_user_metrics($conn, $currentUser);
 $bmiInfo = get_bmi_info((float)$currentUser['height_cm'], (float)$currentUser['weight_kg']);
+$activityScore = min(100.0, max(0.0, (float)$metrics['activityMins'] / 45.0 * 100.0));
+$caloriesScore = min(100.0, max(0.0, (float)$metrics['calories'] / 2000.0 * 100.0));
+$waterScore = min(100.0, max(0.0, (float)$metrics['waterGlasses'] / 8.0 * 100.0));
+$nutritionScore = ($caloriesScore + $waterScore) / 2.0;
+$sleepScore = min(100.0, max(0.0, (float)$metrics['sleepHours'] / 8.0 * 100.0));
+$bmiScore = $bmiInfo['cat'] === 'ideal' ? 100.0 : (in_array($bmiInfo['cat'], ['under', 'over'], true) ? 50.0 : 0.0);
+$wellnessPct = (int)round(($activityScore + $nutritionScore + $sleepScore + $bmiScore) / 4.0);
+$healthChartComponents = [
+    ['score' => $activityScore, 'color' => 'health-color-activity'],
+    ['score' => $nutritionScore, 'color' => 'health-color-nutrition'],
+    ['score' => $sleepScore, 'color' => 'health-color-sleep'],
+    ['score' => $bmiScore, 'color' => 'health-color-bmi'],
+];
+$chartCircumference = 2.0 * pi() * 102.0;
+$chartSegmentLength = $chartCircumference / count($healthChartComponents);
 $q = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 
 $like = '%' . $q . '%';
@@ -49,7 +64,7 @@ mysqli_stmt_close($medStmt);
           <div class="habit-mini-label">Nutrisi Harian</div>
           <div class="habit-mini-val"><?= number_format($metrics['calories'], 0, ',', '.') ?> kkal</div>
         </a>
-        <a href="index.php?page=kebiasaan" class="habit-mini-card bg-yellow">
+        <a href="index.php?page=kebiasaan" class="habit-mini-card bg-bluedark">
           <div class="icon-badge"><span>💧</span></div>
           <div class="habit-mini-label">Asupan Air</div>
           <div class="habit-mini-val"><?= (int)$metrics['waterGlasses'] ?> / 8 gelas</div>
@@ -110,30 +125,60 @@ mysqli_stmt_close($medStmt);
       <h2 class="section-heading">Status Kesehatan</h2>
       <div class="metric-pills-row">
         <div class="metric-pill">
-          <span class="metric-bar bg-pink"></span>
-          <div><small>Target Tidur</small><strong>8j Target</strong></div>
+          <span class="metric-bar health-chart-segment health-color-activity"></span>
+          <div>
+            <small>Aktivitas • target 45 mnt</small>
+            <strong><?= (int)round($activityScore) ?>% • <?= (float)$metrics['activityMins'] ?> mnt</strong>
+          </div>
         </div>
         <div class="metric-pill">
-          <span class="metric-bar bg-cyan"></span>
-          <div><small>Semalam</small><strong><?= (float)$metrics['sleepHours'] ?>j Tercapai</strong></div>
+          <span class="metric-bar health-chart-segment health-color-nutrition"></span>
+          <div>
+            <small>Nutrisi • <?= (int)$metrics['waterGlasses'] ?>/8 gelas air</small>
+            <strong><?= (int)round($nutritionScore) ?>% • <?= number_format($metrics['calories'], 0, ',', '.') ?> kkal</strong>
+          </div>
         </div>
         <div class="metric-pill">
-          <span class="metric-bar bg-yellow"></span>
-          <div><small>Skor BMI</small><strong><?= $bmiInfo['bmi'] ?> <?= e($bmiInfo['short']) ?></strong></div>
+          <span class="metric-bar health-chart-segment health-color-sleep"></span>
+          <div>
+            <small>Tidur • target 8 jam</small>
+            <strong><?= (int)round($sleepScore) ?>% • <?= (float)$metrics['sleepHours'] ?> jam</strong>
+          </div>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-bar health-chart-segment health-color-bmi"></span>
+          <div>
+            <small>BMI saat ini</small>
+            <strong><?= $bmiInfo['bmi'] ?> • <?= e($bmiInfo['short']) ?> (<?= (int)$bmiScore ?>%)</strong>
+          </div>
         </div>
       </div>
 
       <div class="donut-container">
         <svg class="donut-svg" viewBox="0 0 260 260" aria-label="Skor Kebugaran">
           <circle cx="130" cy="130" r="102" fill="none" stroke="#F3F4F6" stroke-width="44" />
-          <circle cx="130" cy="130" r="102" fill="none" stroke="#A6E7F5" stroke-width="44" stroke-dasharray="320 641" stroke-dashoffset="160" />
-          <circle cx="130" cy="130" r="102" fill="none" stroke="#FFE07D" stroke-width="44" stroke-dasharray="140 641" stroke-dashoffset="-160" />
-          <circle cx="130" cy="130" r="102" fill="none" stroke="#F49EE8" stroke-width="44" stroke-dasharray="140 641" stroke-dashoffset="-300" />
+          <?php foreach ($healthChartComponents as $index => $component):
+              $segmentScoreLength = $chartSegmentLength * ((float)$component['score'] / 100.0);
+              $dashOffset = -$chartSegmentLength * $index;
+          ?>
+            <circle
+              class="health-chart-segment <?= e($component['color']) ?>"
+              cx="130"
+              cy="130"
+              r="102"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="44"
+              stroke-dasharray="<?= number_format($segmentScoreLength, 3, '.', '') ?> <?= number_format($chartCircumference - $segmentScoreLength, 3, '.', '') ?>"
+              stroke-dashoffset="<?= number_format($dashOffset, 3, '.', '') ?>"
+              transform="rotate(-90 130 130)"
+            />
+          <?php endforeach; ?>
           <circle cx="130" cy="130" r="124" fill="none" stroke="#1E222A" stroke-width="1.2" />
           <circle cx="130" cy="130" r="80" fill="#FFFFFF" stroke="#1E222A" stroke-width="1.2" />
         </svg>
         <div class="donut-center">
-          <span class="donut-pct"><?= $metrics['wellnessPct'] ?>%</span>
+          <span class="donut-pct"><?= $wellnessPct ?>%</span>
           <span class="donut-sub">Skor Kebugaran</span>
         </div>
       </div>
