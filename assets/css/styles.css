@@ -62,19 +62,25 @@ body {
   cursor: pointer;
   display: flex;
   align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
   margin-bottom: 110px;
 }
 
-.logo-circle {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--ink);
+.brand-mark {
   display: block;
+  object-fit: contain;
 }
 
-.logo-circle.overlap {
-  margin-left: -8px;
+.brand-logo .brand-mark {
+  width: 72px;
+  height: 72px;
+}
+
+.auth-brand .brand-mark {
+  width: 64px;
+  height: 64px;
 }
 
 .nav-rail {
@@ -711,7 +717,12 @@ body {
 }
 
 /* Dashboard Right */
-.metric-pills-row,
+.metric-pills-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .med-summary-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -738,6 +749,30 @@ body {
   border-radius: 3px;
   border: 0.8px solid var(--ink-border);
   flex-shrink: 0;
+}
+
+.health-chart-segment {
+  color: var(--health-component-color);
+}
+
+.metric-bar.health-chart-segment {
+  background-color: var(--health-component-color);
+}
+
+.health-color-activity {
+  --health-component-color: var(--pink);
+}
+
+.health-color-nutrition {
+  --health-component-color: var(--cyan);
+}
+
+.health-color-sleep {
+  --health-component-color: var(--lavender);
+}
+
+.health-color-bmi {
+  --health-component-color: var(--yellow);
 }
 
 .metric-pill small {
@@ -1323,7 +1358,8 @@ body {
     justify-content: space-between;
     padding: 14px 20px;
   }
-  .brand-logo { margin-bottom: 0; }
+  .brand-logo { width: 52px; height: 52px; margin-bottom: 0; }
+  .brand-logo .brand-mark { width: 52px; height: 52px; }
   .nav-rail { flex-direction: row; gap: 10px; }
   .main-area { padding: 16px; }
   .top-header { flex-direction: column; align-items: flex-start; }
