@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $passwordIsValid = $user && password_verify($password, $user['password_hash']);
         if ($passwordIsValid && $user['account_status'] === 'active') {
+            // Catat waktu login berhasil sebelum membuat sesi autentikasi baru.
             $loginStmt = mysqli_prepare(
                 $conn,
                 'UPDATE users SET last_login_at = NOW(), last_activity_at = NOW() WHERE id = ?'
@@ -43,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             session_regenerate_id(true);
             $_SESSION['user_id'] = (int)$user['id'];
             set_flash('Selamat datang kembali, ' . $user['name'] . '!');
+            // Admin diarahkan ke panel admin, sedangkan user biasa ke dashboard kesehatan.
             header($user['role'] === 'admin'
                 ? 'Location: ../admin/index.php'
                 : 'Location: ../index.php');

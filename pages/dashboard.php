@@ -1,6 +1,9 @@
 <?php
 $metrics = get_user_metrics($conn, $currentUser);
 $bmiInfo = get_bmi_info((float)$currentUser['height_cm'], (float)$currentUser['weight_kg']);
+// Skor aktivitas, tidur, dan air dibandingkan dengan target: 45 menit, 8 jam, dan 8 gelas.
+// Setiap komponen maksimal bernilai 1 (100%); kelebihan dari target tidak menambah skor.
+// Skor nutrisi adalah rata-rata target kalori dan air, lalu keempat komponen dirata-ratakan.
 $activityScore = min(100.0, max(0.0, (float)$metrics['activityMins'] / 45.0 * 100.0));
 $caloriesScore = min(100.0, max(0.0, (float)$metrics['calories'] / 2000.0 * 100.0));
 $waterScore = min(100.0, max(0.0, (float)$metrics['waterGlasses'] / 8.0 * 100.0));
@@ -41,7 +44,7 @@ mysqli_stmt_close($medStmt);
 ?>
 <section class="view-section active">
   <div class="two-col-grid">
-    <!-- Left Column -->
+    <!-- Kolom Kiri -->
     <div class="col-left">
       <h2 class="section-heading">Aktivitas Sehat</h2>
       <div class="habit-cards-row">
@@ -120,7 +123,7 @@ mysqli_stmt_close($medStmt);
       </div>
     </div>
 
-    <!-- Right Column -->
+    <!-- Kolom Kanan -->
     <div class="col-right">
       <h2 class="section-heading">Status Kesehatan</h2>
       <div class="metric-pills-row">

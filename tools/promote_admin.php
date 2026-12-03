@@ -1,4 +1,5 @@
 <?php
+// Skrip ini hanya boleh dijalankan melalui CLI agar hak admin tidak dapat diberikan lewat web.
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit;
@@ -37,6 +38,7 @@ if ($user['role'] === 'admin') {
 }
 
 mysqli_begin_transaction($conn);
+// Periksa admin aktif di dalam transaksi sebelum memberikan role admin pertama.
 $admins = mysqli_query(
     $conn,
     "SELECT id FROM users WHERE role = 'admin' AND account_status = 'active' FOR UPDATE"

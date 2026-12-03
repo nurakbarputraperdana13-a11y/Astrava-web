@@ -1,4 +1,5 @@
 <?php
+// Simpan judul, subjudul, dan tombol utama tiap halaman dalam satu daftar navigasi.
 $pageTitles = [
     'dashboard' => ['title' => 'Halo, ' . $currentUser['name'], 'subtitle' => 'Bagaimana kondisi kesehatanmu hari ini?', 'cta' => null],
     'kesadaran' => ['title' => 'Kesadaran Kesehatan', 'subtitle' => 'Pantau indikator tubuh, kalkulator BMI, dan edukasi kesehatan pribadi', 'cta' => null],
@@ -22,6 +23,7 @@ foreach (array_slice($nameParts, 0, 2) as $part) {
 }
 if ($initials === '') $initials = 'NR';
 
+// Tampilkan titik notifikasi jika masih ada jadwal obat hari ini yang belum dicatat sudah diminum.
 $pendingDotRes = mysqli_query(
     $conn,
     "SELECT COUNT(*) AS cnt

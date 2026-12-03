@@ -3,6 +3,7 @@ $q = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 $perPage = 5;
 $hPage = max(1, query_int('hp', 1));
 
+// Jika tanggal filter tidak valid, gunakan tanggal hari ini agar query tetap memakai tanggal yang benar.
 $todayResult = mysqli_query($conn, 'SELECT CURDATE() AS today');
 $todayDate = mysqli_fetch_assoc($todayResult)['today'];
 [$selectedDate, $dateValid] = query_date('date', $todayDate);
@@ -72,6 +73,7 @@ mysqli_stmt_close($weeklyStmt);
 $weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 $barColors = ['#A6E7F5', '#F49EE8', '#FFE07D', '#A6E7F5', '#C4CDF9', '#F49EE8', '#B7F0B1'];
 $weeklyBars = [];
+// Buat satu titik grafik untuk setiap hari; hari tanpa catatan tetap ditampilkan dengan nilai nol.
 for ($dayOffset = 0; $dayOffset < 7; $dayOffset++) {
     $date = $weekStart->modify('+' . $dayOffset . ' days');
     $dateKey = $date->format('Y-m-d');

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/admin_check.php';
 
+// Batasi filter ke nilai yang dikenal sebelum digunakan dalam query akun.
 $search = isset($_GET['q']) && is_string($_GET['q']) ? substr(trim($_GET['q']), 0, 120) : '';
 $statusFilter = isset($_GET['status']) && is_string($_GET['status']) ? $_GET['status'] : 'all';
 $allowedStatuses = ['active', 'suspended', 'deleted'];

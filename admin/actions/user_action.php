@@ -10,7 +10,8 @@ require_csrf_token();
 
 $redirectToUsers = static function (string $message, string $type = 'success'): void {
     $_SESSION['admin_flash'] = ['message' => $message, 'type' => $type];
-    header('Location: ' . app_base_path() . '/admin/index.php?page=users');
+    // Gunakan pengalihan relatif dari folder actions agar tetap bekerja di subfolder aplikasi.
+    header('Location: ../index.php?page=users', true, 303);
     exit;
 };
 
@@ -34,6 +35,7 @@ if ($invalidRole || $invalidStatus || strlen($reason) > 160) {
     $redirectToUsers('Nilai perubahan akun tidak valid.', 'error');
 }
 
+// Kunci daftar admin aktif dan user target selama perubahan agar validasi konsisten.
 mysqli_begin_transaction($conn);
 $activeAdminRows = mysqli_query(
     $conn,
@@ -71,6 +73,7 @@ if ($roleUnchanged || $statusUnchanged) {
 
 $roleWouldRemoveAdmin = $action === 'update_role' && $newRole !== 'admin';
 $statusWouldRemoveAdmin = $action === 'update_status' && $newStatus !== 'active';
+// Selalu pertahankan minimal satu admin aktif agar akses pengelolaan tidak terkunci.
 $removesLastActiveAdmin = $targetUser['role'] === 'admin'
     && $targetUser['account_status'] === 'active'
     && ($roleWouldRemoveAdmin || $statusWouldRemoveAdmin);
@@ -88,6 +91,7 @@ if ($action === 'update_role') {
     $details = 'Role: ' . $targetUser['role'] . ' -> ' . $newRole;
     $successMessage = 'Role user berhasil diperbarui.';
 } else {
+    // Penghapusan sementara hanya mengubah status dan waktu; data terkait user tetap tersimpan.
     $updateStmt = mysqli_prepare(
         $conn,
         "UPDATE users
@@ -106,6 +110,7 @@ if ($action === 'update_role') {
     }
 }
 
+// Simpan audit dalam transaksi yang sama agar perubahan dan riwayat selalu sejalan.
 $auditStmt = mysqli_prepare(
     $conn,
     'INSERT INTO admin_audit_logs (admin_user_id, target_user_id, action_type, details)

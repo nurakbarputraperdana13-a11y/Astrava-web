@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/koneksi.php';
 
+// Pastikan sesi mengarah ke akun aktif sebelum menampilkan halaman yang memerlukan login.
 if (!isset($_SESSION['user_id'])) {
     header('Location: ' . app_base_path() . '/auth/login.php');
     exit;
@@ -28,6 +29,7 @@ if ($currentUser['account_status'] !== 'active') {
     exit;
 }
 
+// Batasi pembaruan waktu aktivitas agar navigasi biasa tidak menulis ke database setiap permintaan.
 $activityStmt = mysqli_prepare(
     $conn,
     'UPDATE users
@@ -96,6 +98,11 @@ function get_user_metrics(mysqli $conn, array $user, ?string $date = null): arra
     mysqli_stmt_close($waterStmt);
     $waterGlasses = $waterRow ? (int)$waterRow['glasses'] : 0;
 
+    // Bandingkan data dengan target harian untuk mendapat skor 0-1: aktivitas 45 menit,
+    // tidur 8 jam, air 8 gelas, serta obat sesuai jumlah jadwal yang diminum.
+    // Skor tiap komponen maksimal 1 (100%); hasil yang melebihi target tetap bernilai 1.
+    // Jika tidak ada jadwal obat, skor obat dianggap 1 agar tidak mengurangi nilai.
+    // Nilai wellnessPct adalah rata-rata empat skor dalam persen, dibulatkan ke bilangan bulat.
     $actScore = min(1.0, $activityMins / 45.0);
     $sleepScore = min(1.0, $sleepHours / 8.0);
     $waterScore = min(1.0, $waterGlasses / 8.0);
@@ -117,6 +124,7 @@ function get_user_metrics(mysqli $conn, array $user, ?string $date = null): arra
 
 function render_pagination(int $total, int $currentPage, int $perPage, string $pageUrl, string $paramName, string $unitLabel): string {
     if ($total <= $perPage) return '';
+    // Batasi nomor halaman agar tautan tetap berada dalam rentang halaman yang tersedia.
     $totalPages = (int)ceil($total / $perPage);
     $currentPage = max(1, min($currentPage, $totalPages));
     $start = ($currentPage - 1) * $perPage + 1;

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/admin_check.php';
 
+// Ringkasan hanya memakai metadata akun; catatan kesehatan tidak ditampilkan kepada admin.
 $statsResult = mysqli_query(
     $conn,
     "SELECT COUNT(*) AS total_users,

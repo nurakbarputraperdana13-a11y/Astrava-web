@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/koneksi.php';
 
+// Hapus data sesi di server sekaligus cookie sesi di browser.
 session_unset();
 session_destroy();
 if (ini_get('session.use_cookies')) {

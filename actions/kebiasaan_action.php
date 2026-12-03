@@ -17,6 +17,7 @@ if (!is_valid_date($returnDate)) {
 $returnUrl = '../index.php?page=kebiasaan&date=' . rawurlencode($returnDate);
 
 if ($action === 'water_plus' || $action === 'water_minus') {
+    // Simpan satu total air per user dan tanggal; batas jumlah dijaga langsung oleh SQL.
     $logDate = post_string('log_date', $returnDate);
     if ($logDate === '') {
         $logDate = $todayDate;
@@ -66,6 +67,7 @@ if ($action === 'create' || $action === 'update') {
     $title = trim(post_string('title'));
     $logTime = trim(post_string('log_time', '17:00'));
     $valueNum = filter_var(post_string('value_num'), FILTER_VALIDATE_FLOAT);
+    // Simpan setiap kategori dengan satuan baku agar perhitungan dashboard tetap konsisten.
     $unit = $category === 'Aktivitas Fisik' ? 'mnt' : ($category === 'Tidur' ? 'jam' : 'kkal');
     $logDate = post_string('log_date', $returnDate);
     if ($logDate === '') {

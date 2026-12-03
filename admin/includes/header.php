@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/admin_check.php';
 
+// Gunakan metadata judul dan subjudul bersama agar semua bagian admin konsisten.
 $adminPageMeta = [
     'dashboard' => ['title' => 'Ringkasan Admin', 'subtitle' => 'Ringkasan akun dan aktivitas platform'],
     'users' => ['title' => 'Manajemen User', 'subtitle' => 'Kelola akses dan pantau aktivitas akun'],

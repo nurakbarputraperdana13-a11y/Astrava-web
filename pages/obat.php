@@ -2,6 +2,7 @@
 $q = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 $perPage = 5;
 $like = '%' . $q . '%';
+
 $todayResult = mysqli_query($conn, 'SELECT CURDATE() AS today');
 $todayDate = mysqli_fetch_assoc($todayResult)['today'];
 [$selectedDate, $dateValid] = query_date('date', $todayDate);
@@ -13,7 +14,7 @@ $metrics = get_user_metrics($conn, $currentUser, $selectedDate);
 $selectedDateObject = new DateTimeImmutable($selectedDate);
 $selectedDateLabel = $selectedDateObject->format('d/m/Y');
 
-// Pending medications pagination
+// Dosis dianggap belum diminum sampai catatan hari ini menandainya sudah diminum.
 $mp = max(1, query_int('mp', 1));
 $pendingCountStmt = mysqli_prepare(
     $conn,
@@ -51,7 +52,7 @@ mysqli_stmt_execute($pendingStmt);
 $pendingMeds = mysqli_fetch_all(mysqli_stmt_get_result($pendingStmt), MYSQLI_ASSOC);
 mysqli_stmt_close($pendingStmt);
 
-// Medication history pagination
+// Riwayat dibatasi pada tanggal yang dipilih dan memiliki paginasi tersendiri.
 $hp = max(1, query_int('mhp', 1));
 $historyCountStmt = mysqli_prepare(
     $conn,

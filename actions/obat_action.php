@@ -16,6 +16,7 @@ if (!is_valid_date($returnDate)) {
 }
 $returnUrl = '../index.php?page=obat&date=' . rawurlencode($returnDate);
 
+// Validasi seluruh data jadwal sebelum membuat atau memperbarui obat milik user yang login.
 if ($action === 'create' || $action === 'update') {
     $name = trim(post_string('name'));
     $medTime = trim(post_string('med_time', '08:00'));
@@ -61,6 +62,7 @@ if ($action === 'delete') {
 
 if ($action === 'mark_taken') {
     $id = post_int('id');
+    // Kunci jadwal dan gunakan log harian unik agar pengiriman berulang tidak mencatat dosis dua kali.
     mysqli_begin_transaction($conn);
     try {
         $stmt = mysqli_prepare($conn, 'SELECT * FROM medications WHERE id = ? AND user_id = ? LIMIT 1 FOR UPDATE');
@@ -109,6 +111,7 @@ if ($action === 'mark_taken') {
 
 if ($action === 'restore' || $action === 'delete_history') {
     $historyId = post_int('history_id');
+    // Pulihkan obat dari salinan riwayat meskipun jadwal obat asalnya sudah dihapus.
     mysqli_begin_transaction($conn);
     try {
         $stmt = mysqli_prepare($conn, 'SELECT * FROM medication_history WHERE id = ? AND user_id = ? LIMIT 1 FOR UPDATE');

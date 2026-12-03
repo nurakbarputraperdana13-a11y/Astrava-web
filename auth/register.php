@@ -31,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($hasRow) {
             $error = 'Email sudah terdaftar. Silakan gunakan email lain.';
         } else {
+            // Pendaftaran publik selalu membuat akun user; role admin diberikan melalui proses terpisah.
             $firstName = explode(' ', $fullName)[0];
             $hash = password_hash($password, PASSWORD_BCRYPT);
             $stmt = mysqli_prepare(

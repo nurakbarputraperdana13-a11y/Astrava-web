@@ -9,6 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 require_csrf_token();
 $action = post_string('action');
 
+// Perbarui data BMI secara terpisah agar aturan validasinya tidak tercampur dengan data profil.
 if ($action === 'update_bmi') {
     $height = filter_var(post_string('height_cm'), FILTER_VALIDATE_FLOAT);
     $weight = filter_var(post_string('weight_kg'), FILTER_VALIDATE_FLOAT);
@@ -34,6 +35,7 @@ if ($action === 'update_bmi') {
 }
 
 if ($action === 'update_profile') {
+    // Validasi data profil sebelum memperbarui baris milik user yang sedang login.
     $fullName = trim(post_string('full_name', $currentUser['full_name']));
     $firstName = explode(' ', $fullName)[0] ?: $currentUser['name'];
     $age = filter_var(post_string('age'), FILTER_VALIDATE_INT);

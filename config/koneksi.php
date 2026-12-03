@@ -1,4 +1,5 @@
 <?php
+// Hubungkan aplikasi ke MySQL dan siapkan sesi yang aman untuk setiap permintaan.
 $DB_HOST = '127.0.0.1';
 $DB_USER = 'root';
 $DB_PASS = '';
@@ -102,6 +103,7 @@ function require_csrf_token(): void {
 }
 
 function app_base_path(): string {
+    // Hilangkan subfolder aplikasi dari lokasi skrip sebelum menyusun URL pengalihan.
     $scriptDirectory = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
     while (in_array(basename($scriptDirectory), ['actions', 'admin', 'includes', 'pages'], true)) {
         $scriptDirectory = dirname($scriptDirectory);
@@ -115,6 +117,7 @@ function set_flash(string $msg): void {
 }
 
 function get_bmi_info(float $height_cm, float $weight_kg): array {
+    // Hitung BMI dengan tinggi dalam meter, lalu tentukan kategori untuk tampilan dan skor.
     $h = max(0.5, $height_cm / 100);
     $bmi = round($weight_kg / ($h * $h), 1);
     if ($bmi < 18.5) return ['bmi' => $bmi, 'cat' => 'under', 'label' => 'Berat Badan Kurang', 'short' => 'Kurus'];

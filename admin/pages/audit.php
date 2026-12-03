@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/admin_check.php';
 
+// Gabungkan nama untuk tampilan tanpa menghilangkan log jika akun terkait sudah dihapus.
 $auditResult = mysqli_query(
     $conn,
     'SELECT l.action_type, l.details, l.created_at,
@@ -14,6 +15,7 @@ $auditResult = mysqli_query(
      LIMIT 100'
 );
 $auditRows = mysqli_fetch_all($auditResult, MYSQLI_ASSOC);
+// Ubah kode aksi menjadi label yang mudah dibaca; kode yang belum dikenal tetap ditampilkan.
 $actionLabels = [
     'user_role_changed' => 'Perubahan role',
     'user_status_changed' => 'Perubahan status akun',

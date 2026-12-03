@@ -2,7 +2,7 @@
     </div>
   </div>
 
-  <!-- MODAL: CATAT / UPDATE KEBIASAAN -->
+  <!-- MODAL: CATAT / UBAH KEBIASAAN -->
   <div class="modal-backdrop hidden" id="modalHabit">
     <div class="modal-card">
       <div class="modal-header">
@@ -44,7 +44,7 @@
     </div>
   </div>
 
-  <!-- MODAL: TAMBAH / EDIT OBAT -->
+  <!-- MODAL: TAMBAH / UBAH OBAT -->
   <div class="modal-backdrop hidden" id="modalMed">
     <div class="modal-card">
       <div class="modal-header">
@@ -94,7 +94,7 @@
     </div>
   </div>
 
-  <!-- MODAL: EDIT PROFIL KESEHATAN -->
+  <!-- MODAL: UBAH PROFIL KESEHATAN -->
   <div class="modal-backdrop hidden" id="modalProfile">
     <div class="modal-card">
       <div class="modal-header">
@@ -138,6 +138,7 @@
   </div>
 
   <?php if (!empty($_SESSION['flash_toast'])): ?>
+    <!-- Pesan sementara ditampilkan sekali lalu dihapus agar tidak muncul kembali saat halaman dimuat ulang. -->
     <div class="toast" id="toast"><?= e($_SESSION['flash_toast']) ?></div>
     <?php unset($_SESSION['flash_toast']); ?>
   <?php endif; ?>
