@@ -7,6 +7,11 @@ CREATE TABLE IF NOT EXISTS users (
   full_name VARCHAR(120) NOT NULL,
   email VARCHAR(120) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
+  role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
+  account_status ENUM('active', 'suspended', 'deleted') NOT NULL DEFAULT 'active',
+  deleted_at DATETIME NULL DEFAULT NULL,
+  last_login_at DATETIME NULL DEFAULT NULL,
+  last_activity_at DATETIME NULL DEFAULT NULL,
   age INT NOT NULL DEFAULT 25,
   blood_type VARCHAR(10) NOT NULL DEFAULT 'O+',
   blood_pressure VARCHAR(30) NOT NULL DEFAULT '120/80 mmHg',
@@ -16,6 +21,19 @@ CREATE TABLE IF NOT EXISTS users (
   waist_cm DECIMAL(5,1) NOT NULL DEFAULT 72.0,
   water_glasses INT NOT NULL DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  admin_user_id INT NULL,
+  target_user_id INT NULL,
+  action_type VARCHAR(50) NOT NULL,
+  details VARCHAR(255) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_admin_audit_created_at (created_at),
+  INDEX idx_admin_audit_target (target_user_id),
+  FOREIGN KEY (admin_user_id) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS water_logs (

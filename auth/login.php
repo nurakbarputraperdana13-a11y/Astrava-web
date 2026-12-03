@@ -6,7 +6,9 @@ if (isset($_SESSION['user_id'])) {
     exit;
 }
 
-$error = '';
+$error = isset($_GET['account']) && $_GET['account'] === 'inactive'
+    ? 'Akun ini tidak aktif. Hubungi administrator.'
+    : '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf_token();
     $email = trim(post_string('email'));
@@ -15,19 +17,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($email === '' || strlen($email) > 120 || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
         $error = 'Email valid dan password wajib diisi.';
     } else {
-        $stmt = mysqli_prepare($conn, 'SELECT id, name, password_hash FROM users WHERE email = ? LIMIT 1');
+        $stmt = mysqli_prepare(
+            $conn,
+            'SELECT id, name, password_hash, role, account_status
+             FROM users
+             WHERE email = ?
+             LIMIT 1'
+        );
         mysqli_stmt_bind_param($stmt, 's', $email);
         mysqli_stmt_execute($stmt);
         $res = mysqli_stmt_get_result($stmt);
         $user = mysqli_fetch_assoc($res);
         mysqli_stmt_close($stmt);
 
-        if ($user && password_verify($password, $user['password_hash'])) {
+        $passwordIsValid = $user && password_verify($password, $user['password_hash']);
+        if ($passwordIsValid && $user['account_status'] === 'active') {
+            $loginStmt = mysqli_prepare(
+                $conn,
+                'UPDATE users SET last_login_at = NOW(), last_activity_at = NOW() WHERE id = ?'
+            );
+            mysqli_stmt_bind_param($loginStmt, 'i', $user['id']);
+            mysqli_stmt_execute($loginStmt);
+            mysqli_stmt_close($loginStmt);
+
             session_regenerate_id(true);
             $_SESSION['user_id'] = (int)$user['id'];
             set_flash('Selamat datang kembali, ' . $user['name'] . '!');
-            header('Location: ../index.php');
+            header($user['role'] === 'admin'
+                ? 'Location: ../admin/index.php'
+                : 'Location: ../index.php');
             exit;
+        } elseif ($passwordIsValid) {
+            $error = 'Akun ini tidak aktif. Hubungi administrator.';
         } else {
             $error = 'Email atau password salah.';
         }

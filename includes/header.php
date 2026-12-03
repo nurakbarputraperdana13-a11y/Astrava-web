@@ -68,6 +68,11 @@ $hasPendingMeds = ((int)$pendingDotRow['cnt']) > 0;
           <a href="index.php?page=obat" class="nav-btn <?= $page === 'obat' ? 'active' : '' ?>" title="Pengelolaan Obat">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7.5 2.5h5v5h5v5h-5v5h-5v-5h-5v-5h5v-5z" stroke-linejoin="round" /></svg>
           </a>
+          <?php if (($currentUser['role'] ?? 'user') === 'admin'): ?>
+            <a href="admin/index.php" class="nav-btn" title="Panel Admin">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="3" width="15" height="14" rx="2" /><path d="M6 7h8M6 10h8M6 13h4" /><circle cx="15" cy="14" r="2" fill="currentColor" stroke="none" /></svg>
+            </a>
+          <?php endif; ?>
           <a href="auth/logout.php" class="nav-btn" title="Keluar (Logout)">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 17H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h3" /><polyline points="12 14 17 10 12 6" /><line x1="17" y1="10" x2="7" y2="10" /></svg>
           </a>
