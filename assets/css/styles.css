@@ -116,8 +116,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 0 12px;
+  gap: 0;
+  padding: 0;
   overflow: hidden;
   transition: width 0.22s ease, border-radius 0.15s ease, transform 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
@@ -193,6 +193,8 @@ a {
   .sidebar:focus-within .nav-btn {
     width: 100%;
     justify-content: flex-start;
+    gap: 14px;
+    padding: 0 12px;
     border-radius: 12px;
   }
 }
