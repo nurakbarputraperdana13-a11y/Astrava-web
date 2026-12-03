@@ -10,6 +10,23 @@
   --admin-purple: #6f52a2;
 }
 
+.admin-sidebar .brand-logo {
+  border: 1px solid transparent;
+}
+
+.admin-sidebar .nav-btn {
+  border: 1px solid #cbd8f5;
+}
+
+.admin-sidebar .brand-name {
+  color: #284b94;
+  font-size: 1.5rem;
+}
+
+.admin-sidebar .nav-label {
+  color: #3558a0;
+}
+
 .admin-sidebar .nav-btn {
   background: #f0f4ff;
   border-color: #cbd8f5;

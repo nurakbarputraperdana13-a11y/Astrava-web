@@ -123,7 +123,7 @@ $medicationPaginationUrl = 'index.php?page=obat' . $searchUrlQuery . '&date=' . 
 
       <div class="med-full-list">
         <?php if (empty($pendingMeds)): ?>
-          <div class="empty-state-box"><?= $q !== '' ? 'Tidak ada jadwal obat yang cocok dengan pencarian.' : 'Semua jadwal obat hari ini sudah diminum! 🎉' ?></div>
+          <div class="empty-state-box"><?= $q !== '' ? 'Tidak ada jadwal obat yang cocok dengan pencarian.' : 'Semua jadwal obat hari ini sudah diminum!' ?></div>
         <?php else: ?>
           <?php foreach ($pendingMeds as $m): ?>
             <div class="med-card">

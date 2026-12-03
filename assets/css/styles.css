@@ -54,6 +54,7 @@ body {
   flex-direction: column;
   align-items: center;
   padding: 36px 0;
+  transition: width 0.22s ease, padding 0.22s ease;
 }
 
 .brand-logo {
@@ -63,19 +64,32 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 72px;
+  width: 44px;
+  height: 44px;
   margin-bottom: 110px;
+}
+
+.brand-name {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  visibility: hidden;
+  transition: max-width 0.22s ease, opacity 0.15s ease, visibility 0.15s ease;
 }
 
 .brand-mark {
   display: block;
   object-fit: contain;
+  flex-shrink: 0;
 }
 
 .brand-logo .brand-mark {
-  width: 72px;
-  height: 72px;
+  width: 44px;
+  height: 44px;
 }
 
 .auth-brand .brand-mark {
@@ -88,6 +102,7 @@ body {
   flex-direction: column;
   gap: 28px;
   align-items: center;
+  width: 100%;
 }
 
 .nav-btn {
@@ -101,12 +116,34 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+  gap: 14px;
+  padding: 0 12px;
+  overflow: hidden;
+  transition: width 0.22s ease, border-radius 0.15s ease, transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.nav-label {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  color: currentColor;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  visibility: hidden;
+  transition: max-width 0.22s ease, opacity 0.15s ease, visibility 0.15s ease;
+  
+}
+
+a {
+  text-decoration: none;
 }
 
 .nav-btn svg {
   width: 20px;
   height: 20px;
+  flex-shrink: 0;
 }
 
 .nav-btn:hover {
@@ -117,6 +154,47 @@ body {
 .nav-btn.active {
   background: var(--ink-border);
   color: var(--white);
+}
+
+@media (min-width: 721px) {
+  .sidebar:hover,
+  .sidebar:focus-within {
+    width: 250px;
+    align-items: stretch;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .sidebar:hover .brand-logo,
+  .sidebar:focus-within .brand-logo {
+    width: 100%;
+    height: 44px;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 0 12px;
+  }
+
+  .sidebar:hover .brand-name,
+  .sidebar:focus-within .brand-name,
+  .sidebar:hover .nav-label,
+  .sidebar:focus-within .nav-label {
+    max-width: 180px;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .sidebar:hover .nav-rail,
+  .sidebar:focus-within .nav-rail {
+    align-items: stretch;
+  }
+
+
+  .sidebar:hover .nav-btn,
+  .sidebar:focus-within .nav-btn {
+    width: 100%;
+    justify-content: flex-start;
+    border-radius: 12px;
+  }
 }
 
 /* Main Area */
@@ -1361,7 +1439,7 @@ body {
   }
   .brand-logo { width: 52px; height: 52px; margin-bottom: 0; }
   .brand-logo .brand-mark { width: 52px; height: 52px; }
-  .nav-rail { flex-direction: row; gap: 10px; }
+  .nav-rail { flex-direction: row; gap: 10px; justify-content: center; align-items: center;}
   .main-area { padding: 16px; }
   .top-header { flex-direction: column; align-items: flex-start; }
   .search-box { width: 100%; }
