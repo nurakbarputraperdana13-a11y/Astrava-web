@@ -103,7 +103,7 @@ function require_csrf_token(): void {
 
 function app_base_path(): string {
     $scriptDirectory = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
-    if (basename($scriptDirectory) === 'actions') {
+    while (in_array(basename($scriptDirectory), ['actions', 'admin', 'includes', 'pages'], true)) {
         $scriptDirectory = dirname($scriptDirectory);
     }
 

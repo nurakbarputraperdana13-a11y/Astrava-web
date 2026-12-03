@@ -35,7 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hash = password_hash($password, PASSWORD_BCRYPT);
             $stmt = mysqli_prepare(
                 $conn,
-                'INSERT INTO users (name, full_name, email, password_hash, age, blood_type) VALUES (?, ?, ?, ?, ?, ?)'
+                'INSERT INTO users (name, full_name, email, password_hash, role, account_status, age, blood_type)
+                 VALUES (?, ?, ?, ?, \'user\', \'active\', ?, ?)'
             );
             mysqli_stmt_bind_param($stmt, 'ssssis', $firstName, $fullName, $email, $hash, $age, $blood);
             mysqli_stmt_execute($stmt);

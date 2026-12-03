@@ -21,6 +21,24 @@ if (!$currentUser) {
     exit;
 }
 
+if ($currentUser['account_status'] !== 'active') {
+    session_unset();
+    session_destroy();
+    header('Location: ' . app_base_path() . '/auth/login.php?account=inactive');
+    exit;
+}
+
+$activityStmt = mysqli_prepare(
+    $conn,
+    'UPDATE users
+     SET last_activity_at = NOW()
+     WHERE id = ?
+       AND (last_activity_at IS NULL OR last_activity_at < DATE_SUB(NOW(), INTERVAL 5 MINUTE))'
+);
+mysqli_stmt_bind_param($activityStmt, 'i', $uid);
+mysqli_stmt_execute($activityStmt);
+mysqli_stmt_close($activityStmt);
+
 function get_user_metrics(mysqli $conn, array $user, ?string $date = null): array {
     $uid = (int)$user['id'];
     if ($date === null) {
