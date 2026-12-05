@@ -116,10 +116,15 @@ function set_flash(string $msg): void {
     $_SESSION['flash_toast'] = $msg;
 }
 
-function get_bmi_info(float $height_cm, float $weight_kg): array {
-    // Hitung BMI dengan tinggi dalam meter, lalu tentukan kategori untuk tampilan dan skor.
-    $h = max(0.5, $height_cm / 100);
-    $bmi = round($weight_kg / ($h * $h), 1);
+function get_bmi_info(mysqli $conn, float $height_cm, float $weight_kg): array {
+    // Gunakan stored function database untuk menghitung BMI dari tinggi dan berat.
+    $stmt = mysqli_prepare($conn, 'SELECT fn_bmi(?, ?) AS bmi');
+    mysqli_stmt_bind_param($stmt, 'dd', $height_cm, $weight_kg);
+    mysqli_stmt_execute($stmt);
+    $bmi = (float)mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))['bmi'];
+    mysqli_stmt_close($stmt);
+
+    // Tentukan kategori BMI untuk label dan indikator di halaman.
     if ($bmi < 18.5) return ['bmi' => $bmi, 'cat' => 'under', 'label' => 'Berat Badan Kurang', 'short' => 'Kurus'];
     if ($bmi < 25.0) return ['bmi' => $bmi, 'cat' => 'ideal', 'label' => 'Berat Badan Ideal', 'short' => 'Ideal'];
     if ($bmi < 30.0) return ['bmi' => $bmi, 'cat' => 'over', 'label' => 'Berat Badan Berlebih', 'short' => 'Berlebih'];

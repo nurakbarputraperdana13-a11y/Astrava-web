@@ -1,9 +1,10 @@
 <?php
+// Ambil pencarian dan halaman catatan dari URL.
 $q = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 $perPage = 5;
 $hPage = max(1, query_int('hp', 1));
 
-// Jika tanggal filter tidak valid, gunakan tanggal hari ini agar query tetap memakai tanggal yang benar.
+// Validasi tanggal pilihan; gunakan hari ini jika tanggal tidak valid.
 $todayResult = mysqli_query($conn, 'SELECT CURDATE() AS today');
 $todayDate = mysqli_fetch_assoc($todayResult)['today'];
 [$selectedDate, $dateValid] = query_date('date', $todayDate);
@@ -11,10 +12,13 @@ $dateFilterError = $dateValid ? '' : 'Tanggal tidak valid. Data hari ini ditampi
 if (!$dateValid) {
     $selectedDate = $todayDate;
 }
+
+// Ambil ringkasan kebiasaan dan siapkan format tanggal untuk ditampilkan.
 $metrics = get_user_metrics($conn, $currentUser, $selectedDate);
 $selectedDateObject = new DateTimeImmutable($selectedDate);
 $selectedDateLabel = $selectedDateObject->format('d/m/Y');
 
+// Hitung jumlah catatan sesuai pengguna, tanggal, dan kata kunci untuk pagination.
 $like = '%' . $q . '%';
 $countStmt = mysqli_prepare(
     $conn,
@@ -30,6 +34,7 @@ $totalPages = max(1, (int)ceil($totalHabits / $perPage));
 if ($hPage > $totalPages) $hPage = $totalPages;
 $offset = ($hPage - 1) * $perPage;
 
+// Ambil catatan untuk halaman aktif, dengan catatan terbaru ditampilkan lebih dahulu.
 $habitsStmt = mysqli_prepare(
     $conn,
     'SELECT * FROM habits
@@ -42,15 +47,19 @@ mysqli_stmt_execute($habitsStmt);
 $habits = mysqli_fetch_all(mysqli_stmt_get_result($habitsStmt), MYSQLI_ASSOC);
 mysqli_stmt_close($habitsStmt);
 
+// Warna label waktu mengikuti kategori kebiasaan.
 $catColors = [
     'Aktivitas Fisik' => '#F49EE8',
     'Tidur' => '#C4CDF9',
     'Nutrisi' => '#A6E7F5',
 ];
 
+// Grafik memakai hari ini dan enam hari sebelumnya, terlepas dari filter tanggal halaman.
 $today = new DateTimeImmutable($todayDate);
 $weekStart = $today->modify('-6 days');
 $startDate = $weekStart->format('Y-m-d');
+
+// Jumlahkan aktivitas, tidur, dan nutrisi per hari untuk rentang grafik.
 $weeklyStmt = mysqli_prepare(
     $conn,
     "SELECT log_date,
@@ -64,16 +73,20 @@ $weeklyStmt = mysqli_prepare(
 mysqli_stmt_bind_param($weeklyStmt, 'iss', $uid, $startDate, $todayDate);
 mysqli_stmt_execute($weeklyStmt);
 $weeklyResult = mysqli_stmt_get_result($weeklyStmt);
+
+// Simpan hasil berdasarkan tanggal agar mudah dipakai saat membuat batang grafik.
 $weeklyData = [];
 while ($row = mysqli_fetch_assoc($weeklyResult)) {
     $weeklyData[$row['log_date']] = $row;
 }
 mysqli_stmt_close($weeklyStmt);
 
+// Label hari dan warna untuk setiap batang grafik.
 $weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 $barColors = ['#A6E7F5', '#F49EE8', '#FFE07D', '#A6E7F5', '#C4CDF9', '#F49EE8', '#B7F0B1'];
 $weeklyBars = [];
-// Buat satu titik grafik untuk setiap hari; hari tanpa catatan tetap ditampilkan dengan nilai nol.
+
+// Buat data untuk tujuh hari; hari tanpa catatan diberi nilai nol.
 for ($dayOffset = 0; $dayOffset < 7; $dayOffset++) {
     $date = $weekStart->modify('+' . $dayOffset . ' days');
     $dateKey = $date->format('Y-m-d');
@@ -82,9 +95,13 @@ for ($dayOffset = 0; $dayOffset < 7; $dayOffset++) {
         'sleep_hours' => 0,
         'calories' => 0,
     ];
+
+    // Bandingkan tiap kategori dengan target harian, maksimal 100%.
     $activityScore = min(1.0, (float)$dayData['activity_mins'] / 45.0);
     $sleepScore = min(1.0, (float)$dayData['sleep_hours'] / 8.0);
     $nutritionScore = min(1.0, (float)$dayData['calories'] / 2000.0);
+
+    // Rata-rata tiga skor menjadi persentase harian; asupan air tidak termasuk.
     $percentage = (int)round((($activityScore + $sleepScore + $nutritionScore) / 3.0) * 100);
     $weekdayIndex = (int)$date->format('N') - 1;
     $weeklyBars[] = [
@@ -94,11 +111,16 @@ for ($dayOffset = 0; $dayOffset < 7; $dayOffset++) {
         'color' => $barColors[$dayOffset],
     ];
 }
+
+// Rata-rata mingguan mencakup semua tujuh hari, termasuk hari bernilai nol.
 $weeklyAvg = (int)round(array_sum(array_column($weeklyBars, 'percentage')) / count($weeklyBars));
+
+// Pertahankan kata pencarian dan tanggal saat berpindah halaman.
 $searchUrlQuery = $q !== '' ? '&q=' . rawurlencode($q) : '';
 $habitPaginationUrl = 'index.php?page=kebiasaan' . $searchUrlQuery . '&date=' . rawurlencode($selectedDate);
 ?>
 <section class="view-section active">
+  <!-- Filter tanggal untuk ringkasan dan daftar catatan. -->
   <form method="GET" action="index.php" class="date-filter">
     <input type="hidden" name="page" value="kebiasaan" />
     <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>" /><?php endif; ?>
@@ -111,6 +133,7 @@ $habitPaginationUrl = 'index.php?page=kebiasaan' . $searchUrlQuery . '&date=' . 
   </form>
   <?php if ($dateFilterError !== ''): ?><p class="date-filter-error"><?= e($dateFilterError) ?></p><?php endif; ?>
 
+  <!-- Ringkasan nilai kebiasaan dan air pada tanggal pilihan. -->
   <div class="habit-summary-grid">
     <div class="habit-big-card bg-pink">
       <span class="hb-title">Aktivitas Fisik</span>
@@ -132,6 +155,7 @@ $habitPaginationUrl = 'index.php?page=kebiasaan' . $searchUrlQuery . '&date=' . 
       <strong><?= (int)$metrics['waterGlasses'] ?> / 8 gelas</strong>
       <span class="hb-sub"><?= e($selectedDateLabel) ?></span>
       <form method="POST" action="actions/kebiasaan_action.php" class="water-controls">
+        <!-- Kirim token keamanan dan tanggal untuk aksi asupan air. -->
         <?= csrf_field() ?>
         <input type="hidden" name="log_date" value="<?= e($selectedDate) ?>" />
         <button type="submit" name="action" value="water_minus" class="btn-mini">−1</button>
@@ -142,6 +166,7 @@ $habitPaginationUrl = 'index.php?page=kebiasaan' . $searchUrlQuery . '&date=' . 
 
   <div class="two-col-grid mt-20">
     <div class="col-left">
+      <!-- Daftar catatan yang cocok dengan filter tanggal dan pencarian. -->
       <div class="section-row-between">
         <h2 class="section-heading">Catatan Aktivitas, Tidur &amp; Nutrisi</h2>
         <button type="button" class="btn-outline-sm" data-open-modal="modalHabit">+ Tambah Catatan</button>
@@ -152,6 +177,7 @@ $habitPaginationUrl = 'index.php?page=kebiasaan' . $searchUrlQuery . '&date=' . 
           <div class="empty-state-box">Belum ada catatan kebiasaan. Klik "+ Tambah Catatan" untuk memulai.</div>
         <?php else: ?>
           <?php foreach ($habits as $h): ?>
+            <!-- Tampilkan detail catatan beserta tombol ubah dan hapus. -->
             <div class="habit-log-item">
               <div class="log-left">
                 <span class="log-time-pill" style="background:<?= $catColors[$h['category']] ?? '#F3F4F6' ?>"><?= e($h['log_time']) ?> WIB</span>
@@ -181,10 +207,12 @@ $habitPaginationUrl = 'index.php?page=kebiasaan' . $searchUrlQuery . '&date=' . 
         <?php endif; ?>
       </div>
 
+      <!-- Navigasi halaman catatan dengan filter yang tetap dipertahankan. -->
       <?= render_pagination($totalHabits, $hPage, $perPage, $habitPaginationUrl, 'hp', 'catatan') ?>
     </div>
 
     <div class="col-right">
+      <!-- Grafik menampilkan persentase tiap hari dan rata-rata tujuh hari. -->
       <h2 class="section-heading">Konsistensi 7 Hari Terakhir</h2>
       <div class="white-card trend-card">
         <div class="trend-header">

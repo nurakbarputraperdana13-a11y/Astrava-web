@@ -1,6 +1,6 @@
 <?php
 // BMI dihitung dari tinggi dan berat yang tersimpan pada profil user saat ini.
-$bmiInfo = get_bmi_info((float)$currentUser['height_cm'], (float)$currentUser['weight_kg']);
+$bmiInfo = get_bmi_info($conn, (float)$currentUser['height_cm'], (float)$currentUser['weight_kg']);
 ?>
 <section class="view-section active">
   <div class="two-col-grid">

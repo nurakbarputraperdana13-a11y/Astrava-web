@@ -9,6 +9,19 @@ if ($statusFilter !== 'all' && !in_array($statusFilter, $allowedStatuses, true))
     $statusFilter = 'all';
 }
 
+// Pilih ORDER BY dari daftar yang diizinkan agar kolom dan arah urut tidak berasal langsung dari URL.
+$sortBy = isset($_GET['sort']) && is_string($_GET['sort']) ? $_GET['sort'] : 'created_desc';
+$sortOptions = [
+    'created_desc' => 'created_at DESC, id DESC',
+    'created_asc' => 'created_at ASC, id ASC',
+    'name_asc' => 'full_name ASC, id DESC',
+    'last_login_desc' => 'last_login_at DESC, id DESC',
+    'last_activity_desc' => 'last_activity_at DESC, id DESC',
+];
+if (!isset($sortOptions[$sortBy])) {
+    $sortBy = 'created_desc';
+}
+
 $perPage = 25;
 $currentPage = max(1, query_int('p', 1));
 $like = '%' . $search . '%';
@@ -33,7 +46,7 @@ $usersStmt = mysqli_prepare(
      FROM users
      WHERE (? = '' OR full_name LIKE ? OR email LIKE ?)
        AND (? = 'all' OR account_status = ?)
-     ORDER BY created_at DESC, id DESC
+     ORDER BY {$sortOptions[$sortBy]}
      LIMIT ? OFFSET ?"
 );
 mysqli_stmt_bind_param(
@@ -56,7 +69,9 @@ $statusLabels = [
     'suspended' => 'Ditangguhkan',
     'deleted' => 'Dihapus sementara',
 ];
-$paginationUrl = 'index.php?page=users&q=' . rawurlencode($search) . '&status=' . rawurlencode($statusFilter);
+$paginationUrl = 'index.php?page=users&q=' . rawurlencode($search)
+    . '&status=' . rawurlencode($statusFilter)
+    . '&sort=' . rawurlencode($sortBy);
 ?>
 <section class="admin-page">
   <section class="admin-panel">
@@ -80,6 +95,16 @@ $paginationUrl = 'index.php?page=users&q=' . rawurlencode($search) . '&status=' 
           <?php foreach ($statusLabels as $statusValue => $statusLabel): ?>
             <option value="<?= e($statusValue) ?>" <?= $statusFilter === $statusValue ? 'selected' : '' ?>><?= e($statusLabel) ?></option>
           <?php endforeach; ?>
+        </select>
+      </label>
+      <label>
+        <span>Urutkan berdasarkan</span>
+        <select name="sort">
+          <option value="created_desc" <?= $sortBy === 'created_desc' ? 'selected' : '' ?>>Akun terbaru</option>
+          <option value="created_asc" <?= $sortBy === 'created_asc' ? 'selected' : '' ?>>Akun terlama</option>
+          <option value="name_asc" <?= $sortBy === 'name_asc' ? 'selected' : '' ?>>Nama A-Z</option>
+          <option value="last_login_desc" <?= $sortBy === 'last_login_desc' ? 'selected' : '' ?>>Login terbaru</option>
+          <option value="last_activity_desc" <?= $sortBy === 'last_activity_desc' ? 'selected' : '' ?>>Aktivitas terbaru</option>
         </select>
       </label>
       <button class="admin-button admin-button-primary" type="submit">Terapkan</button>

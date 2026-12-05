@@ -1,19 +1,23 @@
 <?php
 require_once __DIR__ . '/../includes/auth_check.php';
 
+// Tolak metode selain POST agar data profil tidak diubah lewat URL.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ../index.php?page=kesadaran');
     exit;
 }
 
+// Pastikan permintaan berasal dari formulir yang valid.
 require_csrf_token();
 $action = post_string('action');
 
-// Perbarui data BMI secara terpisah agar aturan validasinya tidak tercampur dengan data profil.
+// Perbarui ukuran tubuh secara terpisah dari data profil lainnya.
 if ($action === 'update_bmi') {
     $height = filter_var(post_string('height_cm'), FILTER_VALIDATE_FLOAT);
     $weight = filter_var(post_string('weight_kg'), FILTER_VALIDATE_FLOAT);
     $waist = filter_var(post_string('waist_cm'), FILTER_VALIDATE_FLOAT);
+
+    // Pastikan ukuran berupa angka hingga batas wajar sebelum disimpan.
     if ($height === false || $weight === false || $waist === false
         || !is_finite((float)$height) || !is_finite((float)$weight) || !is_finite((float)$waist)
         || $height < 100 || $height > 240 || $weight < 25 || $weight > 250
@@ -23,25 +27,30 @@ if ($action === 'update_bmi') {
         exit;
     }
 
+    // Pastikan fungsi BMI tersedia dan hitung hasil sebelum menyimpan perubahan profil.
+    $bmiInfo = get_bmi_info($conn, (float)$height, (float)$weight);
+
+    // Perbarui hanya data pengguna yang sedang masuk.
     $stmt = mysqli_prepare($conn, 'UPDATE users SET height_cm = ?, weight_kg = ?, waist_cm = ? WHERE id = ?');
     mysqli_stmt_bind_param($stmt, 'dddi', $height, $weight, $waist, $uid);
     mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);
 
-    $bmiInfo = get_bmi_info($height, $weight);
     set_flash('BMI diperbarui: ' . $bmiInfo['bmi'] . ' (' . $bmiInfo['label'] . ')');
     header('Location: ../index.php?page=kesadaran');
     exit;
 }
 
 if ($action === 'update_profile') {
-    // Validasi data profil sebelum memperbarui baris milik user yang sedang login.
+    // Ambil data formulir; nama depan disimpan terpisah untuk tampilan singkat.
     $fullName = trim(post_string('full_name', $currentUser['full_name']));
     $firstName = explode(' ', $fullName)[0] ?: $currentUser['name'];
     $age = filter_var(post_string('age'), FILTER_VALIDATE_INT);
     $blood = post_string('blood_type', 'O+');
     $bp = trim(post_string('blood_pressure', '120/80 mmHg'));
     $allergy = trim(post_string('allergy', 'Tidak ada alergi tercatat'));
+
+    // Validasi panjang, rentang usia, dan pilihan golongan darah sebelum pembaruan.
     if ($fullName === '' || strlen($fullName) > 120 || $age === false || $age < 10 || $age > 120
         || !in_array($blood, ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'], true)
         || strlen($bp) > 30 || strlen($allergy) > 255) {
@@ -50,6 +59,7 @@ if ($action === 'update_profile') {
         exit;
     }
 
+    // Simpan data profil hanya pada akun pengguna yang sedang aktif.
     $stmt = mysqli_prepare($conn, 'UPDATE users SET name = ?, full_name = ?, age = ?, blood_type = ?, blood_pressure = ?, allergy = ? WHERE id = ?');
     mysqli_stmt_bind_param($stmt, 'ssisssi', $firstName, $fullName, $age, $blood, $bp, $allergy, $uid);
     mysqli_stmt_execute($stmt);
@@ -60,5 +70,6 @@ if ($action === 'update_profile') {
     exit;
 }
 
+// Kembali ke halaman kesadaran jika jenis aksi tidak dikenal.
 header('Location: ../index.php?page=kesadaran');
 exit;

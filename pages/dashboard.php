@@ -1,16 +1,20 @@
 <?php
+// Ambil data kesehatan hari ini dan informasi BMI pengguna.
 $metrics = get_user_metrics($conn, $currentUser);
-$bmiInfo = get_bmi_info((float)$currentUser['height_cm'], (float)$currentUser['weight_kg']);
-// Skor aktivitas, tidur, dan air dibandingkan dengan target: 45 menit, 8 jam, dan 8 gelas.
-// Setiap komponen maksimal bernilai 1 (100%); kelebihan dari target tidak menambah skor.
-// Skor nutrisi adalah rata-rata target kalori dan air, lalu keempat komponen dirata-ratakan.
+$bmiInfo = get_bmi_info($conn, (float)$currentUser['height_cm'], (float)$currentUser['weight_kg']);
+
+// Ubah nilai aktivitas, kalori, air, dan tidur menjadi skor 0-100% berdasarkan target.
 $activityScore = min(100.0, max(0.0, (float)$metrics['activityMins'] / 45.0 * 100.0));
 $caloriesScore = min(100.0, max(0.0, (float)$metrics['calories'] / 2000.0 * 100.0));
 $waterScore = min(100.0, max(0.0, (float)$metrics['waterGlasses'] / 8.0 * 100.0));
 $nutritionScore = ($caloriesScore + $waterScore) / 2.0;
 $sleepScore = min(100.0, max(0.0, (float)$metrics['sleepHours'] / 8.0 * 100.0));
+
+// Beri skor BMI sesuai kategorinya, lalu hitung rata-rata empat komponen kesehatan.
 $bmiScore = $bmiInfo['cat'] === 'ideal' ? 100.0 : (in_array($bmiInfo['cat'], ['under', 'over'], true) ? 50.0 : 0.0);
 $wellnessPct = (int)round(($activityScore + $nutritionScore + $sleepScore + $bmiScore) / 4.0);
+
+// Siapkan nilai dan warna yang akan dipakai untuk menggambar segmen grafik lingkaran.
 $healthChartComponents = [
     ['score' => $activityScore, 'color' => 'health-color-activity'],
     ['score' => $nutritionScore, 'color' => 'health-color-nutrition'],
@@ -19,9 +23,13 @@ $healthChartComponents = [
 ];
 $chartCircumference = 2.0 * pi() * 102.0;
 $chartSegmentLength = $chartCircumference / count($healthChartComponents);
+
+// Baca kata kunci untuk menyaring nama atau dosis obat pada dashboard.
 $q = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 
 $like = '%' . $q . '%';
+
+// Ambil maksimal dua jadwal milik pengguna; EXISTS menandai obat yang sudah diminum hari ini.
 $medStmt = mysqli_prepare(
     $conn,
     'SELECT m.*,
@@ -46,6 +54,7 @@ mysqli_stmt_close($medStmt);
   <div class="two-col-grid">
     <!-- Kolom Kiri -->
     <div class="col-left">
+      <!-- Kartu ini menampilkan ringkasan aktivitas, tidur, nutrisi, dan air hari ini. -->
       <h2 class="section-heading">Aktivitas Sehat</h2>
       <div class="habit-cards-row">
         <a href="index.php?page=kebiasaan" class="habit-mini-card bg-pink">
@@ -81,6 +90,7 @@ mysqli_stmt_close($medStmt);
         <div class="bmi-banner-sub">Tinggi <?= (float)$currentUser['height_cm'] ?> cm • Berat <?= (float)$currentUser['weight_kg'] ?> kg • Rentang sehat: 18.5 – 24.9 (Edukasi WHO)</div>
       </a>
 
+      <!-- Tombol pintas membuka modal profil kesehatan dan formulir pencatatan kebiasaan. -->
       <div class="quick-actions-row">
         <button type="button" class="action-card" data-open-modal="modalProfile">
           <span class="action-icon bg-lavender">🩺</span>
@@ -98,6 +108,7 @@ mysqli_stmt_close($medStmt);
         </button>
       </div>
 
+      <!-- Pratinjau jadwal obat menampilkan status minum dan maksimal dua hasil pencarian. -->
       <div class="med-preview-list">
         <?php if (empty($dashMeds)): ?>
           <div class="empty-state-box"><?= $q !== '' ? 'Tidak ada obat yang cocok dengan pencarian.' : 'Belum ada jadwal obat.' ?></div>
@@ -125,6 +136,7 @@ mysqli_stmt_close($medStmt);
 
     <!-- Kolom Kanan -->
     <div class="col-right">
+      <!-- Tampilkan skor tiap komponen beserta nilai aktual untuk membantu membaca grafik. -->
       <h2 class="section-heading">Status Kesehatan</h2>
       <div class="metric-pills-row">
         <div class="metric-pill">
@@ -157,6 +169,7 @@ mysqli_stmt_close($medStmt);
         </div>
       </div>
 
+      <!-- Grafik lingkaran dibagi rata menjadi empat segmen sesuai skor komponen kesehatan. -->
       <div class="donut-container">
         <svg class="donut-svg" viewBox="0 0 260 260" aria-label="Skor Kebugaran">
           <circle cx="130" cy="130" r="102" fill="none" stroke="#F3F4F6" stroke-width="44" />
@@ -186,6 +199,7 @@ mysqli_stmt_close($medStmt);
         </div>
       </div>
 
+      <!-- Ringkasan teks menampilkan aktivitas, tidur, dan persentase kepatuhan obat. -->
       <div class="summary-note-card">
         <div class="summary-note-header">Ringkasan Kemajuan Pribadi</div>
         <p class="summary-note-body">

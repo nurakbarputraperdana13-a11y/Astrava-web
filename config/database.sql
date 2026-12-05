@@ -134,3 +134,14 @@ INSERT IGNORE INTO medication_logs (user_id, medication_id, dose_date, taken, ta
 SELECT user_id, medication_id, DATE(taken_at), 1, taken_at
 FROM medication_history
 WHERE medication_id IS NOT NULL AND taken_at IS NOT NULL;
+
+-- Stored function untuk menghitung BMI dengan tinggi dalam sentimeter dan berat dalam kilogram.
+DROP FUNCTION IF EXISTS fn_bmi;
+CREATE FUNCTION fn_bmi(p_height_cm DECIMAL(5,1), p_weight_kg DECIMAL(5,1))
+RETURNS DECIMAL(5,1)
+DETERMINISTIC
+NO SQL
+RETURN ROUND(
+  p_weight_kg / POW(GREATEST(0.5, p_height_cm / 100), 2),
+  1
+);

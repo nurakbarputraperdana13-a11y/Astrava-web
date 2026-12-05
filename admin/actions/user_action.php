@@ -1,13 +1,16 @@
 <?php
 require_once __DIR__ . '/../../includes/admin_check.php';
 
+// Endpoint ini hanya menerima permintaan POST.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     exit('Metode tidak diizinkan.');
 }
 
+// Pastikan token CSRF valid sebelum memproses perubahan akun.
 require_csrf_token();
 
+// Simpan pesan hasil aksi dan kembalikan admin ke daftar user.
 $redirectToUsers = static function (string $message, string $type = 'success'): void {
     $_SESSION['admin_flash'] = ['message' => $message, 'type' => $type];
     // Gunakan pengalihan relatif dari folder actions agar tetap bekerja di subfolder aplikasi.
@@ -18,6 +21,8 @@ $redirectToUsers = static function (string $message, string $type = 'success'): 
 $action = post_string('action');
 $targetId = post_int('user_id');
 $actorId = (int)$currentUser['id'];
+
+// Tolak target tidak valid, aksi yang tidak didukung, dan perubahan pada akun admin sendiri.
 if ($targetId <= 0 || !in_array($action, ['update_role', 'update_status'], true)) {
     $redirectToUsers('Permintaan perubahan akun tidak valid.', 'error');
 }
@@ -31,11 +36,13 @@ $reason = trim(post_string('reason'));
 $invalidRole = $action === 'update_role' && !in_array($newRole, ['user', 'admin'], true);
 $invalidStatus = $action === 'update_status'
     && !in_array($newStatus, ['active', 'suspended', 'deleted'], true);
+
+// Batasi pilihan role/status dan panjang alasan sebelum membuka transaksi.
 if ($invalidRole || $invalidStatus || strlen($reason) > 160) {
     $redirectToUsers('Nilai perubahan akun tidak valid.', 'error');
 }
 
-// Kunci daftar admin aktif dan user target selama perubahan agar validasi konsisten.
+// Kunci daftar admin aktif dan user target agar pemeriksaan konsisten selama transaksi.
 mysqli_begin_transaction($conn);
 $activeAdminRows = mysqli_query(
     $conn,
@@ -52,11 +59,13 @@ mysqli_stmt_execute($targetStmt);
 $targetUser = mysqli_fetch_assoc(mysqli_stmt_get_result($targetStmt));
 mysqli_stmt_close($targetStmt);
 
+// Hentikan transaksi jika akun target tidak ditemukan.
 if (!$targetUser) {
     mysqli_rollback($conn);
     $redirectToUsers('User tidak ditemukan.', 'error');
 }
 
+// Role admin hanya dapat diberikan kepada akun yang aktif.
 if ($action === 'update_role' && $newRole === 'admin'
     && $targetUser['account_status'] !== 'active') {
     mysqli_rollback($conn);
@@ -66,6 +75,8 @@ if ($action === 'update_role' && $newRole === 'admin'
 $roleUnchanged = $action === 'update_role' && $newRole === $targetUser['role'];
 $statusUnchanged = $action === 'update_status'
     && $newStatus === $targetUser['account_status'];
+
+// Tidak perlu menyimpan audit jika nilai akun tidak berubah.
 if ($roleUnchanged || $statusUnchanged) {
     mysqli_rollback($conn);
     $redirectToUsers('Tidak ada perubahan yang perlu disimpan.');
@@ -82,6 +93,7 @@ if ($removesLastActiveAdmin && $activeAdminCount <= 1) {
     $redirectToUsers('Perubahan ditolak agar setidaknya satu admin aktif tetap tersedia.', 'error');
 }
 
+// Terapkan perubahan role atau status dan siapkan detail untuk audit.
 if ($action === 'update_role') {
     $updateStmt = mysqli_prepare($conn, 'UPDATE users SET role = ? WHERE id = ?');
     mysqli_stmt_bind_param($updateStmt, 'si', $newRole, $targetId);
@@ -110,7 +122,7 @@ if ($action === 'update_role') {
     }
 }
 
-// Simpan audit dalam transaksi yang sama agar perubahan dan riwayat selalu sejalan.
+// Simpan audit bersama perubahan akun agar keduanya berhasil atau dibatalkan bersama.
 $auditStmt = mysqli_prepare(
     $conn,
     'INSERT INTO admin_audit_logs (admin_user_id, target_user_id, action_type, details)
