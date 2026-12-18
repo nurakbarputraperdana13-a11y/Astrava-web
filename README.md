@@ -6,7 +6,7 @@ ASTRAVA adalah aplikasi web untuk membantu pengguna mencatat kebiasaan sehat, me
 
 ## Identitas Kelompok
 
-- **Nama kelompok:** [Nama Kelompok]
+- **Nama kelompok:** Kelompok 6
 - **Anggota 1:** Nur Akbar Putra Perdana — 2507071011
 - **Anggota 2:** Valentino Raffael — 2507071020
 - **Anggota 3:** Intan Mauli Febrianti — 2557071009
