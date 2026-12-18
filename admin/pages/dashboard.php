@@ -15,9 +15,10 @@ $stats = mysqli_fetch_assoc($statsResult);
 
 $recentUsersResult = mysqli_query(
     $conn,
-    'SELECT full_name, email, role, account_status, created_at, last_login_at
-     FROM users
-     ORDER BY created_at DESC, id DESC
+    'SELECT p.full_name, u.email, u.role, u.account_status, u.created_at, u.last_login_at
+     FROM users u
+     INNER JOIN user_profiles p ON p.user_id = u.id
+     ORDER BY u.created_at DESC, u.id DESC
      LIMIT 8'
 );
 $recentUsers = mysqli_fetch_all($recentUsersResult, MYSQLI_ASSOC);
@@ -55,6 +56,19 @@ $statusLabels = [
       <small>Dalam 7 hari terakhir</small>
     </article>
   </div>
+
+  <section class="admin-panel">
+    <div class="admin-panel-heading">
+      <div>
+        <h2>Backup database</h2>
+        <p>Buat salinan database yang sedang digunakan dan simpan di folder config/backup.</p>
+      </div>
+      <form method="POST" action="actions/backup_action.php" class="admin-backup-form">
+        <?= csrf_field() ?>
+        <button class="admin-button admin-button-primary" type="submit">Backup sekarang</button>
+      </form>
+    </div>
+  </section>
 
   <section class="admin-panel">
     <div class="admin-panel-heading">

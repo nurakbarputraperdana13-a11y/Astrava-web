@@ -42,7 +42,7 @@ if ($action === 'water_plus' || $action === 'water_minus') {
         $stmt = mysqli_prepare(
             $conn,
             'INSERT INTO water_logs (user_id, log_date, glasses) VALUES (?, ?, 1)
-             ON DUPLICATE KEY UPDATE glasses = LEAST(15, glasses + 1)'
+            ON DUPLICATE KEY UPDATE glasses = LEAST(15, glasses + 1)'
         );
         mysqli_stmt_bind_param($stmt, 'is', $uid, $logDate);
     } else {
@@ -132,7 +132,7 @@ if ($action === 'delete') {
     $id = post_int('id');
     $stmt = mysqli_prepare($conn, 'DELETE FROM habits WHERE id = ? AND user_id = ?');
     mysqli_stmt_bind_param($stmt, 'ii', $id, $uid);
-    mysqli_stmt_execute($stmt);
+    mysqli_stmt_execute($stmt);       
     $deleted = mysqli_stmt_affected_rows($stmt);
     mysqli_stmt_close($stmt);
     set_flash($deleted > 0 ? 'Catatan kebiasaan dihapus.' : 'Catatan tidak ditemukan.');

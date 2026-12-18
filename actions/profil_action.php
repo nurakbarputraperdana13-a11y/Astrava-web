@@ -31,7 +31,7 @@ if ($action === 'update_bmi') {
     $bmiInfo = get_bmi_info($conn, (float)$height, (float)$weight);
 
     // Perbarui hanya data pengguna yang sedang masuk.
-    $stmt = mysqli_prepare($conn, 'UPDATE users SET height_cm = ?, weight_kg = ?, waist_cm = ? WHERE id = ?');
+    $stmt = mysqli_prepare($conn, 'UPDATE health_profiles SET height_cm = ?, weight_kg = ?, waist_cm = ? WHERE user_id = ?');
     mysqli_stmt_bind_param($stmt, 'dddi', $height, $weight, $waist, $uid);
     mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);
@@ -42,9 +42,8 @@ if ($action === 'update_bmi') {
 }
 
 if ($action === 'update_profile') {
-    // Ambil data formulir; nama depan disimpan terpisah untuk tampilan singkat.
+    // Ambil data profil dasar dan kesehatan dari formulir.
     $fullName = trim(post_string('full_name', $currentUser['full_name']));
-    $firstName = explode(' ', $fullName)[0] ?: $currentUser['name'];
     $age = filter_var(post_string('age'), FILTER_VALIDATE_INT);
     $blood = post_string('blood_type', 'O+');
     $bp = trim(post_string('blood_pressure', '120/80 mmHg'));
@@ -59,11 +58,28 @@ if ($action === 'update_profile') {
         exit;
     }
 
-    // Simpan data profil hanya pada akun pengguna yang sedang aktif.
-    $stmt = mysqli_prepare($conn, 'UPDATE users SET name = ?, full_name = ?, age = ?, blood_type = ?, blood_pressure = ?, allergy = ? WHERE id = ?');
-    mysqli_stmt_bind_param($stmt, 'ssisssi', $firstName, $fullName, $age, $blood, $bp, $allergy, $uid);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
+    // Simpan perubahan pada kedua profil sebagai satu kesatuan.
+    mysqli_begin_transaction($conn);
+    try {
+        $profileStmt = mysqli_prepare($conn, 'UPDATE user_profiles SET full_name = ?, age = ? WHERE user_id = ?');
+        mysqli_stmt_bind_param($profileStmt, 'sii', $fullName, $age, $uid);
+        mysqli_stmt_execute($profileStmt);
+        mysqli_stmt_close($profileStmt);
+
+        $healthStmt = mysqli_prepare(
+            $conn,
+            'UPDATE health_profiles
+             SET blood_type = ?, blood_pressure = ?, allergy = ?
+             WHERE user_id = ?'
+        );
+        mysqli_stmt_bind_param($healthStmt, 'sssi', $blood, $bp, $allergy, $uid);
+        mysqli_stmt_execute($healthStmt);
+        mysqli_stmt_close($healthStmt);
+        mysqli_commit($conn);
+    } catch (mysqli_sql_exception $exception) {
+        mysqli_rollback($conn);
+        throw $exception;
+    }
 
     set_flash('Profil kesehatan berhasil disimpan.');
     header('Location: ../index.php?page=kesadaran');

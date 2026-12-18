@@ -8,7 +8,18 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $uid = (int)$_SESSION['user_id'];
-$stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE id = ? LIMIT 1');
+$stmt = mysqli_prepare(
+    $conn,
+    'SELECT u.id, u.email, u.password_hash, u.role, u.account_status, u.deleted_at,
+            u.last_login_at, u.last_activity_at, u.created_at,
+            p.full_name, p.age,
+            h.blood_type, h.blood_pressure, h.allergy, h.height_cm, h.weight_kg, h.waist_cm
+     FROM users u
+     INNER JOIN user_profiles p ON p.user_id = u.id
+     INNER JOIN health_profiles h ON h.user_id = u.id
+     WHERE u.id = ?
+     LIMIT 1'
+);
 mysqli_stmt_bind_param($stmt, 'i', $uid);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);
@@ -21,6 +32,10 @@ if (!$currentUser) {
     header('Location: ' . app_base_path() . '/auth/login.php');
     exit;
 }
+
+// Nama pendek dibuat dari nama lengkap, bukan disimpan sebagai kolom akun terpisah.
+$nameParts = preg_split('/\s+/', trim($currentUser['full_name']));
+$currentUser['name'] = $nameParts[0] ?? '';
 
 if ($currentUser['account_status'] !== 'active') {
     session_unset();

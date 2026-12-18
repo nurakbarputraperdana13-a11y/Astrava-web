@@ -3,8 +3,6 @@ USE astrava_db;
 
 CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(80) NOT NULL,
-  full_name VARCHAR(120) NOT NULL,
   email VARCHAR(120) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
@@ -12,15 +10,25 @@ CREATE TABLE IF NOT EXISTS users (
   deleted_at DATETIME NULL DEFAULT NULL,
   last_login_at DATETIME NULL DEFAULT NULL,
   last_activity_at DATETIME NULL DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_profiles (
+  user_id INT PRIMARY KEY,
+  full_name VARCHAR(120) NOT NULL,
   age INT NOT NULL DEFAULT 25,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS health_profiles (
+  user_id INT PRIMARY KEY,
   blood_type VARCHAR(10) NOT NULL DEFAULT 'O+',
   blood_pressure VARCHAR(30) NOT NULL DEFAULT '120/80 mmHg',
   allergy VARCHAR(255) NOT NULL DEFAULT 'Tidak ada alergi tercatat',
   height_cm DECIMAL(5,1) NOT NULL DEFAULT 165.0,
   weight_kg DECIMAL(5,1) NOT NULL DEFAULT 60.0,
   waist_cm DECIMAL(5,1) NOT NULL DEFAULT 72.0,
-  water_glasses INT NOT NULL DEFAULT 0,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS admin_audit_logs (
@@ -92,26 +100,23 @@ CREATE TABLE IF NOT EXISTS medication_logs (
 );
 
 -- Akun Demo: email = nadia@astrava.id | password = password
-INSERT INTO users (id, name, full_name, email, password_hash, age, blood_type, blood_pressure, allergy, height_cm, weight_kg, waist_cm, water_glasses)
+INSERT INTO users (id, email, password_hash)
 VALUES (
   1,
-  'Nadia',
-  'Nadia Rahma',
   'nadia@astrava.id',
-  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
-  27,
-  'O+',
-  '118/76 mmHg',
-  'Tidak ada alergi tercatat',
-  165.0,
-  59.4,
-  72.0,
-  6
+  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'
 ) ON DUPLICATE KEY UPDATE email = email;
 
+INSERT INTO user_profiles (user_id, full_name, age)
+VALUES (1, 'Nadia Rahma', 27)
+ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), age = VALUES(age);
+
+INSERT INTO health_profiles (user_id, blood_type, blood_pressure, allergy, height_cm, weight_kg, waist_cm)
+VALUES (1, 'O+', '118/76 mmHg', 'Tidak ada alergi tercatat', 165.0, 59.4, 72.0)
+ON DUPLICATE KEY UPDATE blood_type = VALUES(blood_type);
+
 INSERT IGNORE INTO water_logs (user_id, log_date, glasses)
-SELECT id, CURDATE(), LEAST(15, GREATEST(0, water_glasses))
-FROM users;
+SELECT id, CURDATE(), IF(id = 1, 6, 0) FROM users;
 
 INSERT INTO habits (user_id, category, title, log_time, value_num, unit, log_date) VALUES
 (1, 'Aktivitas Fisik', 'Yoga Pagi & Peregangan', '06:30', 25, 'mnt', CURDATE()),

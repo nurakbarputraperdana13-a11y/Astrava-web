@@ -19,9 +19,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $stmt = mysqli_prepare(
             $conn,
-            'SELECT id, name, password_hash, role, account_status
-             FROM users
-             WHERE email = ?
+            'SELECT u.id, p.full_name, u.password_hash, u.role, u.account_status
+             FROM users u
+             INNER JOIN user_profiles p ON p.user_id = u.id
+             WHERE u.email = ?
              LIMIT 1'
         );
         mysqli_stmt_bind_param($stmt, 's', $email);
@@ -43,7 +44,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             session_regenerate_id(true);
             $_SESSION['user_id'] = (int)$user['id'];
-            set_flash('Selamat datang kembali, ' . $user['name'] . '!');
+            $nameParts = preg_split('/\s+/', trim($user['full_name']));
+            set_flash('Selamat datang kembali, ' . ($nameParts[0] ?? '') . '!');
             // Admin diarahkan ke panel admin, sedangkan user biasa ke dashboard kesehatan.
             header($user['role'] === 'admin'
                 ? 'Location: ../admin/index.php'

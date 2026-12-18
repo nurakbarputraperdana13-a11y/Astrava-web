@@ -19,15 +19,153 @@ $redirectToUsers = static function (string $message, string $type = 'success'): 
 };
 
 $action = post_string('action');
-$targetId = post_int('user_id');
 $actorId = (int)$currentUser['id'];
 
-// Tolak target tidak valid, aksi yang tidak didukung, dan perubahan pada akun admin sendiri.
-if ($targetId <= 0 || !in_array($action, ['update_role', 'update_status'], true)) {
+if (!in_array($action, ['create_user', 'update_role', 'update_status', 'delete_user'], true)) {
+    $redirectToUsers('Permintaan perubahan akun tidak valid.', 'error');
+}
+
+// Buat akun user beserta profilnya dalam satu transaksi agar tidak ada data yang tersimpan sebagian.
+if ($action === 'create_user') {
+    $fullName = trim(post_string('full_name'));
+    $email = strtolower(trim(post_string('email')));
+    $password = post_string('password');
+    $age = filter_var(post_string('age'), FILTER_VALIDATE_INT);
+    $bloodType = post_string('blood_type');
+
+    if ($fullName === '' || strlen($fullName) > 120
+        || $email === '' || strlen($email) > 120 || !filter_var($email, FILTER_VALIDATE_EMAIL)
+        || strlen($password) < 6
+        || $age === false || $age < 10 || $age > 120
+        || !in_array($bloodType, ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'], true)) {
+        $redirectToUsers('Periksa kembali nama, email, password, usia, dan golongan darah.', 'error');
+    }
+
+    $passwordHash = password_hash($password, PASSWORD_BCRYPT);
+    mysqli_begin_transaction($conn);
+    try {
+        $userStmt = mysqli_prepare(
+            $conn,
+            "INSERT INTO users (email, password_hash, role, account_status)
+             VALUES (?, ?, 'user', 'active')"
+        );
+        mysqli_stmt_bind_param($userStmt, 'ss', $email, $passwordHash);
+        mysqli_stmt_execute($userStmt);
+        $newUserId = mysqli_insert_id($conn);
+        mysqli_stmt_close($userStmt);
+
+        $profileStmt = mysqli_prepare(
+            $conn,
+            'INSERT INTO user_profiles (user_id, full_name, age) VALUES (?, ?, ?)'
+        );
+        mysqli_stmt_bind_param($profileStmt, 'isi', $newUserId, $fullName, $age);
+        mysqli_stmt_execute($profileStmt);
+        mysqli_stmt_close($profileStmt);
+
+        $healthStmt = mysqli_prepare(
+            $conn,
+            'INSERT INTO health_profiles (user_id, blood_type) VALUES (?, ?)'
+        );
+        mysqli_stmt_bind_param($healthStmt, 'is', $newUserId, $bloodType);
+        mysqli_stmt_execute($healthStmt);
+        mysqli_stmt_close($healthStmt);
+
+        $auditStmt = mysqli_prepare(
+            $conn,
+            'INSERT INTO admin_audit_logs (admin_user_id, target_user_id, action_type, details)
+             VALUES (?, ?, ?, ?)'
+        );
+        $actionType = 'user_created';
+        $details = 'Akun dibuat: ' . $email;
+        mysqli_stmt_bind_param($auditStmt, 'iiss', $actorId, $newUserId, $actionType, $details);
+        mysqli_stmt_execute($auditStmt);
+        mysqli_stmt_close($auditStmt);
+        mysqli_commit($conn);
+    } catch (mysqli_sql_exception $exception) {
+        mysqli_rollback($conn);
+        if ((int)$exception->getCode() === 1062) {
+            $redirectToUsers('Email tersebut sudah terdaftar.', 'error');
+        }
+        throw $exception;
+    }
+
+    $redirectToUsers('Akun user berhasil ditambahkan.');
+}
+
+$targetId = post_int('user_id');
+// Tolak target tidak valid dan perubahan terhadap akun admin yang sedang dipakai.
+if ($targetId <= 0 || !in_array($action, ['update_role', 'update_status', 'delete_user'], true)) {
     $redirectToUsers('Permintaan perubahan akun tidak valid.', 'error');
 }
 if ($targetId === $actorId) {
-    $redirectToUsers('Perubahan pada akun admin yang sedang digunakan tidak diizinkan.', 'error');
+    $redirectToUsers('Akun admin yang sedang digunakan tidak dapat diubah atau dihapus.', 'error');
+}
+
+if ($action === 'delete_user') {
+    // Kunci data admin aktif dan target agar pemeriksaan penghapusan konsisten.
+    mysqli_begin_transaction($conn);
+    try {
+        $activeAdminRows = mysqli_query(
+            $conn,
+            "SELECT id FROM users WHERE role = 'admin' AND account_status = 'active' FOR UPDATE"
+        );
+        $activeAdminCount = mysqli_num_rows($activeAdminRows);
+
+        $targetStmt = mysqli_prepare(
+            $conn,
+            'SELECT u.id, u.email, u.role, u.account_status, p.full_name
+             FROM users u
+             INNER JOIN user_profiles p ON p.user_id = u.id
+             WHERE u.id = ?
+             LIMIT 1
+             FOR UPDATE'
+        );
+        mysqli_stmt_bind_param($targetStmt, 'i', $targetId);
+        mysqli_stmt_execute($targetStmt);
+        $targetUser = mysqli_fetch_assoc(mysqli_stmt_get_result($targetStmt));
+        mysqli_stmt_close($targetStmt);
+
+        if (!$targetUser) {
+            mysqli_rollback($conn);
+            $redirectToUsers('User tidak ditemukan.', 'error');
+        }
+        if ($targetUser['role'] === 'admin' && $targetUser['account_status'] === 'active'
+            && $activeAdminCount <= 1) {
+            mysqli_rollback($conn);
+            $redirectToUsers('Admin aktif terakhir tidak dapat dihapus.', 'error');
+        }
+
+        // Simpan audit sebelum menghapus akun; foreign key akan mengosongkan target_user_id.
+        $auditStmt = mysqli_prepare(
+            $conn,
+            'INSERT INTO admin_audit_logs (admin_user_id, target_user_id, action_type, details)
+             VALUES (?, ?, ?, ?)'
+        );
+        $actionType = 'user_deleted';
+        $details = 'Akun dihapus permanen: ' . $targetUser['email'];
+        mysqli_stmt_bind_param($auditStmt, 'iiss', $actorId, $targetId, $actionType, $details);
+        mysqli_stmt_execute($auditStmt);
+        mysqli_stmt_close($auditStmt);
+
+        // Hapus akun; profil dan data terkait ikut terhapus melalui ON DELETE CASCADE.
+        $deleteStmt = mysqli_prepare($conn, 'DELETE FROM users WHERE id = ?');
+        mysqli_stmt_bind_param($deleteStmt, 'i', $targetId);
+        mysqli_stmt_execute($deleteStmt);
+        $deleted = mysqli_stmt_affected_rows($deleteStmt);
+        mysqli_stmt_close($deleteStmt);
+        if ($deleted !== 1) {
+            throw new RuntimeException('Akun target tidak terhapus.');
+        }
+        mysqli_commit($conn);
+    } catch (mysqli_sql_exception $exception) {
+        mysqli_rollback($conn);
+        throw $exception;
+    } catch (RuntimeException $exception) {
+        mysqli_rollback($conn);
+        throw $exception;
+    }
+
+    $redirectToUsers('Akun ' . $targetUser['email'] . ' dan data terkait berhasil dihapus permanen.');
 }
 
 $newRole = post_string('role');

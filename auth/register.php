@@ -31,24 +31,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($hasRow) {
             $error = 'Email sudah terdaftar. Silakan gunakan email lain.';
         } else {
-            // Pendaftaran publik selalu membuat akun user; role admin diberikan melalui proses terpisah.
-            $firstName = explode(' ', $fullName)[0];
+            // Buat akun, profil dasar, dan profil kesehatan dalam satu transaksi.
             $hash = password_hash($password, PASSWORD_BCRYPT);
-            $stmt = mysqli_prepare(
-                $conn,
-                'INSERT INTO users (name, full_name, email, password_hash, role, account_status, age, blood_type)
-                 VALUES (?, ?, ?, ?, \'user\', \'active\', ?, ?)'
-            );
-            mysqli_stmt_bind_param($stmt, 'ssssis', $firstName, $fullName, $email, $hash, $age, $blood);
-            mysqli_stmt_execute($stmt);
-            $newId = mysqli_insert_id($conn);
-            mysqli_stmt_close($stmt);
+            mysqli_begin_transaction($conn);
+            try {
+                $stmt = mysqli_prepare(
+                    $conn,
+                    'INSERT INTO users (email, password_hash, role, account_status)
+                     VALUES (?, ?, \'user\', \'active\')'
+                );
+                mysqli_stmt_bind_param($stmt, 'ss', $email, $hash);
+                mysqli_stmt_execute($stmt);
+                $newId = mysqli_insert_id($conn);
+                mysqli_stmt_close($stmt);
 
-            session_regenerate_id(true);
-            $_SESSION['user_id'] = (int)$newId;
-            set_flash('Akun berhasil dibuat! Selamat datang di ASTRAVA.');
-            header('Location: ../index.php');
-            exit;
+                $profileStmt = mysqli_prepare(
+                    $conn,
+                    'INSERT INTO user_profiles (user_id, full_name, age) VALUES (?, ?, ?)'
+                );
+                mysqli_stmt_bind_param($profileStmt, 'isi', $newId, $fullName, $age);
+                mysqli_stmt_execute($profileStmt);
+                mysqli_stmt_close($profileStmt);
+
+                $healthStmt = mysqli_prepare(
+                    $conn,
+                    'INSERT INTO health_profiles (user_id, blood_type) VALUES (?, ?)'
+                );
+                mysqli_stmt_bind_param($healthStmt, 'is', $newId, $blood);
+                mysqli_stmt_execute($healthStmt);
+                mysqli_stmt_close($healthStmt);
+                mysqli_commit($conn);
+            } catch (mysqli_sql_exception $exception) {
+                mysqli_rollback($conn);
+                if ((int)$exception->getCode() === 1062) {
+                    $error = 'Email sudah terdaftar. Silakan gunakan email lain.';
+                } else {
+                    throw $exception;
+                }
+            }
+
+            if ($error === '') {
+                session_regenerate_id(true);
+                $_SESSION['user_id'] = (int)$newId;
+                set_flash('Akun berhasil dibuat! Selamat datang di ASTRAVA.');
+                header('Location: ../index.php');
+                exit;
+            }
         }
     }
 }

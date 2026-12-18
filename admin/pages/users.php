@@ -12,11 +12,11 @@ if ($statusFilter !== 'all' && !in_array($statusFilter, $allowedStatuses, true))
 // Pilih ORDER BY dari daftar yang diizinkan agar kolom dan arah urut tidak berasal langsung dari URL.
 $sortBy = isset($_GET['sort']) && is_string($_GET['sort']) ? $_GET['sort'] : 'created_desc';
 $sortOptions = [
-    'created_desc' => 'created_at DESC, id DESC',
-    'created_asc' => 'created_at ASC, id ASC',
-    'name_asc' => 'full_name ASC, id DESC',
-    'last_login_desc' => 'last_login_at DESC, id DESC',
-    'last_activity_desc' => 'last_activity_at DESC, id DESC',
+    'created_desc' => 'u.created_at DESC, u.id DESC',
+    'created_asc' => 'u.created_at ASC, u.id ASC',
+    'name_asc' => 'p.full_name ASC, u.id DESC',
+    'last_login_desc' => 'u.last_login_at DESC, u.id DESC',
+    'last_activity_desc' => 'u.last_activity_at DESC, u.id DESC',
 ];
 if (!isset($sortOptions[$sortBy])) {
     $sortBy = 'created_desc';
@@ -28,9 +28,10 @@ $like = '%' . $search . '%';
 $countStmt = mysqli_prepare(
     $conn,
     "SELECT COUNT(*) AS total
-     FROM users
-     WHERE (? = '' OR full_name LIKE ? OR email LIKE ?)
-       AND (? = 'all' OR account_status = ?)"
+     FROM users u
+     INNER JOIN user_profiles p ON p.user_id = u.id
+     WHERE (? = '' OR p.full_name LIKE ? OR u.email LIKE ?)
+       AND (? = 'all' OR u.account_status = ?)"
 );
 mysqli_stmt_bind_param($countStmt, 'sssss', $search, $like, $like, $statusFilter, $statusFilter);
 mysqli_stmt_execute($countStmt);
@@ -42,10 +43,12 @@ $currentPage = min($currentPage, $totalPages);
 $offset = ($currentPage - 1) * $perPage;
 $usersStmt = mysqli_prepare(
     $conn,
-    "SELECT id, full_name, email, role, account_status, created_at, last_login_at, last_activity_at
-     FROM users
-     WHERE (? = '' OR full_name LIKE ? OR email LIKE ?)
-       AND (? = 'all' OR account_status = ?)
+    "SELECT u.id, p.full_name, u.email, u.role, u.account_status,
+            u.created_at, u.last_login_at, u.last_activity_at
+     FROM users u
+     INNER JOIN user_profiles p ON p.user_id = u.id
+     WHERE (? = '' OR p.full_name LIKE ? OR u.email LIKE ?)
+       AND (? = 'all' OR u.account_status = ?)
      ORDER BY {$sortOptions[$sortBy]}
      LIMIT ? OFFSET ?"
 );
@@ -74,6 +77,44 @@ $paginationUrl = 'index.php?page=users&q=' . rawurlencode($search)
     . '&sort=' . rawurlencode($sortBy);
 ?>
 <section class="admin-page">
+  <section class="admin-panel">
+    <div class="admin-panel-heading">
+      <div>
+        <h2>Tambahkan akun user</h2>
+        <p>Akun baru dibuat dengan role User dan status Aktif.</p>
+      </div>
+    </div>
+    <form method="POST" action="actions/user_action.php" class="admin-create-user-form">
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="create_user" />
+      <label>
+        <span>Nama lengkap</span>
+        <input type="text" name="full_name" maxlength="120" required />
+      </label>
+      <label>
+        <span>Email</span>
+        <input type="email" name="email" maxlength="120" autocomplete="email" required />
+      </label>
+      <label>
+        <span>Password awal (minimal 6 karakter)</span>
+        <input type="password" name="password" minlength="6" autocomplete="new-password" required />
+      </label>
+      <label>
+        <span>Usia</span>
+        <input type="number" name="age" min="10" max="120" value="25" required />
+      </label>
+      <label>
+        <span>Golongan darah</span>
+        <select name="blood_type" required>
+          <?php foreach (['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] as $bloodType): ?>
+            <option value="<?= e($bloodType) ?>" <?= $bloodType === 'O+' ? 'selected' : '' ?>><?= e($bloodType) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+      <button class="" type="submit">Buat akun</button>
+    </form>
+  </section>
+
   <section class="admin-panel">
     <div class="admin-panel-heading">
       <div>
@@ -170,6 +211,13 @@ $paginationUrl = 'index.php?page=users&q=' . rawurlencode($search)
                         </label>
                         <input type="text" name="reason" maxlength="160" placeholder="Alasan (tanpa data kesehatan)" aria-label="Alasan perubahan status" />
                         <button class="admin-button admin-button-small admin-button-status" type="submit">Ubah status</button>
+                      </form>
+                      <form method="POST" action="actions/user_action.php" class="admin-delete-form"
+                        onsubmit="return confirm('Hapus akun ini secara permanen beserta semua data terkait? Tindakan ini tidak dapat dibatalkan.')">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="delete_user" />
+                        <input type="hidden" name="user_id" value="<?= (int)$user['id'] ?>" />
+                        <button class="admin-button admin-button-small admin-button-danger" type="submit">Hapus permanen</button>
                       </form>
                     </div>
                   <?php endif; ?>

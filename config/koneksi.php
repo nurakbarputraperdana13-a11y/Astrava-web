@@ -1,9 +1,25 @@
 <?php
 // Hubungkan aplikasi ke MySQL dan siapkan sesi yang aman untuk setiap permintaan.
-$DB_HOST = '127.0.0.1';
-$DB_USER = 'root';
-$DB_PASS = '';
-$DB_NAME = 'astrava_db';
+// Nilai bawaan dipakai untuk pengembangan lokal. Hosting (InfinityFree) menimpa lewat
+// environment variable atau file config/db.local.php yang tidak ikut di-commit.
+$dbConfig = [
+    'host' => getenv('DB_HOST') ?: '127.0.0.1',
+    'user' => getenv('DB_USER') ?: 'root',
+    'pass' => getenv('DB_PASS') ?: '',
+    'name' => getenv('DB_NAME') ?: 'astrava_db',
+];
+
+if (is_file(__DIR__ . '/db.local.php')) {
+    $localConfig = require __DIR__ . '/db.local.php';
+    if (is_array($localConfig)) {
+        $dbConfig = array_merge($dbConfig, array_filter($localConfig, static fn($v) => $v !== null));
+    }
+}
+
+$DB_HOST = (string)$dbConfig['host'];
+$DB_USER = (string)$dbConfig['user'];
+$DB_PASS = (string)$dbConfig['pass'];
+$DB_NAME = (string)$dbConfig['name'];
 
 mysqli_report(MYSQLI_REPORT_OFF);
 $conn = mysqli_connect($DB_HOST, $DB_USER, $DB_PASS, $DB_NAME);
@@ -118,11 +134,23 @@ function set_flash(string $msg): void {
 
 function get_bmi_info(mysqli $conn, float $height_cm, float $weight_kg): array {
     // Gunakan stored function database untuk menghitung BMI dari tinggi dan berat.
-    $stmt = mysqli_prepare($conn, 'SELECT fn_bmi(?, ?) AS bmi');
-    mysqli_stmt_bind_param($stmt, 'dd', $height_cm, $weight_kg);
-    mysqli_stmt_execute($stmt);
-    $bmi = (float)mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))['bmi'];
-    mysqli_stmt_close($stmt);
+    // Hosting gratis seperti InfinityFree dapat menolak CREATE FUNCTION, jadi hitung
+    // ulang di PHP bila fungsi tidak tersedia.
+    $bmi = null;
+    try {
+        $stmt = mysqli_prepare($conn, 'SELECT fn_bmi(?, ?) AS bmi');
+        mysqli_stmt_bind_param($stmt, 'dd', $height_cm, $weight_kg);
+        mysqli_stmt_execute($stmt);
+        $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+        mysqli_stmt_close($stmt);
+        $bmi = isset($row['bmi']) ? (float)$row['bmi'] : null;
+    } catch (mysqli_sql_exception $e) {
+        $bmi = null;
+    }
+
+    if ($bmi === null) {
+        $bmi = round($weight_kg / pow(max(0.5, $height_cm / 100), 2), 1);
+    }
 
     // Tentukan kategori BMI untuk label dan indikator di halaman.
     if ($bmi < 18.5) return ['bmi' => $bmi, 'cat' => 'under', 'label' => 'Berat Badan Kurang', 'short' => 'Kurus'];
